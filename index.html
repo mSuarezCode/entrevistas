@@ -1,0 +1,2157 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SICE - Sistema de Control de Entradas y Evaluaciones</title>
+    <!-- Bootstrap 5.3 CSS -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <!-- Bootstrap Icons -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <!-- SheetJS para lectura y generación real de archivos Excel (.xlsx / .xls / .csv) -->
+    <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- Fuente Inter -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --slate-900: #0f172a;
+            --slate-800: #1e293b;
+            --indigo-700: #3730a3;
+            --indigo-600: #4f46e5;
+            --bg-surface: #f1f5f9;
+            --border-subtle: #e2e8f0;
+        }
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: var(--bg-surface);
+            color: var(--slate-800);
+        }
+
+        /* Navbar Corporativa */
+        .navbar-sice {
+            background: linear-gradient(135deg, var(--slate-900) 0%, #1e1b4b 100%);
+            box-shadow: 0 2px 12px rgba(15, 23, 42, 0.18);
+        }
+
+        .role-nav .btn {
+            border-radius: 8px;
+            font-size: 0.875rem;
+            font-weight: 500;
+            transition: all 0.2s ease;
+        }
+
+        .role-nav .btn.active {
+            background-color: #ffffff;
+            color: var(--slate-900);
+            font-weight: 600;
+            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+        }
+
+        .role-nav .btn:not(.active) {
+            color: rgba(255, 255, 255, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.22);
+        }
+
+        .role-nav .btn:not(.active):hover {
+            background-color: rgba(255, 255, 255, 0.12);
+            color: #ffffff;
+        }
+
+        /* Tarjetas y contenedores */
+        .card-sice {
+            background: #ffffff;
+            border: 1px solid var(--border-subtle);
+            border-radius: 12px;
+            box-shadow: 0 1px 4px rgba(15, 23, 42, 0.04);
+        }
+
+        .kpi-card {
+            border-left: 4px solid var(--indigo-600);
+            transition: transform 0.15s ease;
+        }
+
+        .kpi-card:hover {
+            transform: translateY(-2px);
+        }
+
+        .kpi-success { border-left-color: #10b981; }
+        .kpi-warning { border-left-color: #f59e0b; }
+        .kpi-info    { border-left-color: #0284c7; }
+
+        /* Tabla Agrupada con rowspan=2 */
+        .table-grouped {
+            border-collapse: separate;
+            border-spacing: 0;
+        }
+
+        .table-grouped thead th {
+            background-color: #f8fafc;
+            color: #475569;
+            font-size: 0.75rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            border-bottom: 2px solid #cbd5e1;
+            padding: 0.85rem 1rem;
+        }
+
+        .table-grouped tbody tr.row-candidate-top td {
+            border-top: 2px solid #cbd5e1;
+        }
+
+        .table-grouped tbody tr.row-candidate-bottom td {
+            border-bottom: 1px solid var(--border-subtle);
+        }
+
+        .cell-candidate-merged {
+            background-color: #f8fafc;
+            border-right: 1px solid var(--border-subtle);
+            vertical-align: middle !important;
+        }
+
+        .score-pill {
+            font-weight: 700;
+            font-size: 0.9rem;
+            padding: 0.3rem 0.65rem;
+            border-radius: 8px;
+            display: inline-block;
+        }
+
+        /* Indicador AJAX flotante */
+        #ajaxSpinnerBar {
+            position: fixed;
+            top: 72px;
+            right: 20px;
+            z-index: 1090;
+            display: none !important;
+        }
+
+        /* Tarjetas Guía */
+        .guide-card {
+            transition: box-shadow 0.2s ease, transform 0.15s ease;
+        }
+        .guide-card:hover {
+            box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+        }
+
+        /* Cajas de pasos Entrevistador */
+        .eval-step {
+            background-color: #f8fafc;
+            border: 1px dashed #cbd5e1;
+            border-radius: 10px;
+            padding: 0.85rem;
+        }
+        .eval-step.done {
+            background-color: #ecfdf5;
+            border-style: solid;
+            border-color: #a7f3d0;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- NAVBAR SUPERIOR CON SELECTOR DE ROLES -->
+    <nav class="navbar navbar-expand-lg navbar-dark navbar-sice sticky-top py-2">
+        <div class="container-fluid px-3 px-lg-4">
+            <a class="navbar-brand d-flex align-items-center gap-2" href="#">
+                <div class="bg-white text-dark rounded-3 px-2 py-1 fw-bold" style="color: var(--indigo-700) !important;">
+                    <i class="bi bi-clipboard2-data-fill"></i> SICE
+                </div>
+                <div>
+                    <span class="fw-bold d-block lh-1" style="font-size: 0.98rem;">Control de Entradas y Evaluaciones</span>
+                    <small class="text-white-50" style="font-size: 0.72rem;">Arquitectura CI4 • MySQL • AJAX / JSON</small>
+                </div>
+            </a>
+
+            <div class="d-flex flex-wrap align-items-center gap-2 mt-2 mt-lg-0 role-nav" role="group">
+                <span class="text-white-50 small me-1 d-none d-xl-inline"><i class="bi bi-layers"></i> Simular Rol:</span>
+                <button type="button" class="btn btn-sm active" data-role="admin" onclick="switchRole('admin')">
+                    <i class="bi bi-speedometer2 me-1"></i> Administrador
+                </button>
+                <button type="button" class="btn btn-sm" data-role="guia" onclick="switchRole('guia')">
+                    <i class="bi bi-signpost-2-fill me-1"></i> Encargado de Guía
+                </button>
+                <button type="button" class="btn btn-sm" data-role="entrevistador" onclick="switchRole('entrevistador')">
+                    <i class="bi bi-person-workspace me-1"></i> Entrevistador
+                </button>
+            </div>
+        </div>
+    </nav>
+
+    <!-- SPINNER DE PETICIÓN AJAX SIMULADA -->
+    <div id="ajaxSpinnerBar" class="bg-dark text-white px-3 py-2 rounded-pill shadow d-flex align-items-center gap-2">
+        <div class="spinner-border spinner-border-sm text-info" role="status"></div>
+        <small class="fw-medium">Procesando JSON...</small>
+    </div>
+
+    <main class="container-fluid px-3 px-lg-4 py-4">
+
+        <!-- =====================================================================
+             1. ROL ADMINISTRADOR
+        ====================================================================== -->
+        <section id="view-admin" class="role-section">
+            <!-- Encabezado y Acciones Rápidas -->
+            <div class="d-flex flex-column flex-xl-row justify-content-between align-items-xl-center gap-3 mb-4">
+                <div>
+                    <h4 class="fw-bold mb-1" style="color: var(--slate-900);">Panel de Control y Seguimiento de Entrevistas</h4>
+                    <p class="text-muted small mb-0">Administración de parejas evaluadoras, programación rígida y monitoreo en tiempo real de archivos Excel.</p>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+                    <button class="btn btn-outline-primary fw-semibold bg-white shadow-sm" onclick="openTeamModal()">
+                        <i class="bi bi-people-fill me-1"></i> Entrevistadores y Parejas
+                    </button>
+                    <button class="btn btn-outline-dark fw-semibold bg-white shadow-sm" onclick="openScheduleModal()">
+                        <i class="bi bi-calendar2-plus-fill me-1"></i> Configurar Agenda y Excel
+                    </button>
+                    <button class="btn btn-warning fw-semibold text-dark shadow-sm" onclick="openContingencyModal()">
+                        <i class="bi bi-arrow-left-right me-1"></i> Contingencia / Reasignar Pareja
+                    </button>
+                    <button class="btn btn-light border text-muted" title="Restablecer datos de prueba" onclick="resetDemo()">
+                        <i class="bi bi-arrow-counterclockwise"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Tarjetas KPI -->
+            <div class="row g-3 mb-4" id="adminKpis"></div>
+
+            <!-- Barra de Filtros -->
+            <div class="card-sice p-3 mb-4">
+                <div class="row g-2 align-items-center">
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold text-muted mb-1">Fecha de Jornada</label>
+                        <select id="adminDateFilter" class="form-select form-select-sm" onchange="renderAdminView()">
+                            <option value="2026-11-25">Miércoles 25 Nov 2026 (Hoy)</option>
+                            <option value="2026-11-26">Jueves 26 Nov 2026</option>
+                        </select>
+                    </div>
+                    <div class="col-md-3">
+                        <label class="form-label small fw-semibold text-muted mb-1">Filtrar por Pareja / Sala</label>
+                        <select id="adminPairFilter" class="form-select form-select-sm" onchange="renderAdminView()">
+                            <option value="all">Todas las parejas activas</option>
+                        </select>
+                    </div>
+                    <div class="col-md-4">
+                        <label class="form-label small fw-semibold text-muted mb-1">Buscar Aspirante</label>
+                        <div class="input-group input-group-sm">
+                            <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                            <input type="text" id="adminSearchFilter" class="form-control" placeholder="Folio, Nombre, Clave de elector o SIAP..." onkeyup="renderAdminView()">
+                        </div>
+                    </div>
+                    <div class="col-md-2 text-md-end mt-3 mt-md-4">
+                        <span class="badge bg-indigo-subtle text-primary border px-2 py-2 w-100" id="adminResultCount">5 registros</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tabla Agrupada con rowspan="2" -->
+            <div class="card-sice overflow-hidden">
+                <div class="table-responsive">
+                    <table class="table table-grouped mb-0 align-middle">
+                        <thead>
+                            <tr>
+                                <th style="width: 31%;">Entrevistado / Horario / Pareja</th>
+                                <th style="width: 31%;">Entrevistador Asignado (Rol y Puesto)</th>
+                                <th style="width: 18%;" class="text-center">Calificación (Excel)</th>
+                                <th style="width: 20%;" class="text-center">Archivos Evaluados</th>
+                            </tr>
+                        </thead>
+                        <tbody id="adminTableBody"></tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- =====================================================================
+             2. ROL ENCARGADO DE GUÍA (RECEPCIÓN)
+        ====================================================================== -->
+        <section id="view-guia" class="role-section" style="display: none;">
+            <div class="card-sice p-3 p-md-4 mb-4">
+                <div class="row g-3 align-items-center">
+                    <div class="col-lg-5">
+                        <h4 class="fw-bold mb-1" style="color: var(--slate-900);">
+                            <i class="bi bi-person-badge-fill text-primary me-2"></i>Recepción y Cotejo de Aspirantes
+                        </h4>
+                        <p class="text-muted small mb-0">Coteje Folio, Clave de elector (INE) o matrícula SIAP y dirija al aspirante a su pareja evaluadora.</p>
+                    </div>
+                    <div class="col-md-6 col-lg-4">
+                        <div class="input-group">
+                            <span class="input-group-text bg-white"><i class="bi bi-search"></i></span>
+                            <input type="text" id="guiaSearchInput" class="form-control" placeholder="Folio, Nombre, Clave elector o SIAP..." onkeyup="renderGuiaView()">
+                        </div>
+                    </div>
+                    <div class="col-md-6 col-lg-3">
+                        <select id="guiaSlotFilter" class="form-select" onchange="renderGuiaView()">
+                            <option value="all">Todos los bloques (Hoy)</option>
+                            <option value="09:00">09:00 - 10:00 hrs</option>
+                            <option value="10:00">10:00 - 11:00 hrs</option>
+                            <option value="11:00">11:00 - 12:00 hrs</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-3" id="guiaCardsGrid"></div>
+        </section>
+
+        <!-- =====================================================================
+             3. ROL ENTREVISTADOR
+        ====================================================================== -->
+        <section id="view-entrevistador" class="role-section" style="display: none;">
+            <div class="card-sice p-3 p-md-4 mb-4 border-start border-4 border-primary">
+                <div class="row g-3 align-items-center">
+                    <div class="col-md-7">
+                        <span class="badge bg-primary-subtle text-primary mb-1">Sesión Activa de Evaluador</span>
+                        <h4 class="fw-bold mb-0" id="intHeaderName">Lic. Ana Sofía Ruiz</h4>
+                        <div class="small text-muted mt-1" id="intHeaderMeta">Especialista RH • Pareja A - Sala 1 (Entrevistador 1)</div>
+                    </div>
+                    <div class="col-md-5 text-md-end">
+                        <label class="form-label small fw-semibold text-muted mb-1">Cambiar usuario entrevistador (Demo):</label>
+                        <select id="activeInterviewerSelect" class="form-select fw-semibold" onchange="renderInterviewerView()"></select>
+                    </div>
+                </div>
+            </div>
+
+            <div class="row g-4" id="interviewerCandidatesGrid"></div>
+        </section>
+
+    </main>
+
+    <!-- =========================================================================
+         MODAL 1: GESTIÓN DE ENTREVISTADORES Y CONFORMACIÓN DE PAREJAS
+    ========================================================================== -->
+    <div class="modal fade" id="teamModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+                <div class="modal-header text-white" style="background-color: var(--slate-900);">
+                    <h5 class="modal-title fw-bold"><i class="bi bi-people-fill me-2"></i>Administración de Entrevistadores y Parejas Evaluadoras</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-4">
+                        <!-- Columna Izquierda: Alta/Edición de Entrevistadores -->
+                        <div class="col-lg-6">
+                            <div class="card-sice p-3 h-100">
+                                <h6 class="fw-bold mb-3 text-primary"><i class="bi bi-person-plus-fill me-1"></i>1. Alta / Edición de Entrevistadores</h6>
+                                <div class="row g-2 mb-3">
+                                    <input type="hidden" id="editIntId">
+                                    <div class="col-sm-6">
+                                        <label class="form-label small fw-semibold mb-1">Nombre completo *</label>
+                                        <input type="text" id="intNameInput" class="form-control form-control-sm" placeholder="Ej. Mtro. Luis Hernández">
+                                    </div>
+                                    <div class="col-sm-6">
+                                        <label class="form-label small fw-semibold mb-1">Puesto / Área *</label>
+                                        <input type="text" id="intRoleInput" class="form-control form-control-sm" placeholder="Ej. Subdirector Jurídico">
+                                    </div>
+                                    <div class="col-sm-5">
+                                        <label class="form-label small fw-semibold mb-1">Usuario acceso *</label>
+                                        <input type="text" id="intUserInput" class="form-control form-control-sm" placeholder="Ej. lhernandez">
+                                    </div>
+                                    <div class="col-sm-4">
+                                        <label class="form-label small fw-semibold mb-1">Estado</label>
+                                        <select id="intActiveInput" class="form-select form-select-sm">
+                                            <option value="true">Activo</option>
+                                            <option value="false">Inactivo</option>
+                                        </select>
+                                    </div>
+                                    <div class="col-sm-3 d-flex align-items-end gap-1">
+                                        <button type="button" class="btn btn-primary btn-sm w-100 fw-semibold" onclick="saveInterviewerForm()">
+                                            <i class="bi bi-save me-1"></i>Guardar
+                                        </button>
+                                        <button type="button" class="btn btn-light btn-sm border" title="Limpiar" onclick="resetInterviewerForm()">
+                                            <i class="bi bi-x"></i>
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="table-responsive" style="max-height: 290px;">
+                                    <table class="table table-sm table-hover align-middle small mb-0">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>Entrevistador / Puesto</th>
+                                                <th>Usuario</th>
+                                                <th>Estado</th>
+                                                <th class="text-end">Acción</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="teamInterviewersBody"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Columna Derecha: Conformación de Parejas -->
+                        <div class="col-lg-6">
+                            <div class="card-sice p-3 h-100">
+                                <h6 class="fw-bold mb-3 text-success" id="pairFormTitle"><i class="bi bi-diagram-2-fill me-1"></i>2. Conformar / Editar Parejas (Sin Duplicados Activos)</h6>
+                                <div class="row g-2 mb-3">
+                                    <input type="hidden" id="editPairId">
+                                    <div class="col-sm-4">
+                                        <label class="form-label small fw-semibold mb-1">Nombre Pareja / Sala *</label>
+                                        <input type="text" id="pairNameInput" class="form-control form-control-sm" placeholder="Ej. Pareja D · Sala 4">
+                                    </div>
+                                    <div class="col-sm-4">
+                                        <label class="form-label small fw-semibold mb-1">Entrevistador 1 *</label>
+                                        <select id="pairE1Select" class="form-select form-select-sm"></select>
+                                    </div>
+                                    <div class="col-sm-4">
+                                        <label class="form-label small fw-semibold mb-1">Entrevistador 2 *</label>
+                                        <select id="pairE2Select" class="form-select form-select-sm"></select>
+                                    </div>
+                                    <div class="col-12 d-flex gap-2 mt-2">
+                                        <button type="button" id="btnSavePair" class="btn btn-success btn-sm fw-semibold flex-grow-1" onclick="savePairForm()">
+                                            <i class="bi bi-plus-circle-fill me-1"></i>Registrar Nueva Pareja Evaluadora
+                                        </button>
+                                        <button type="button" id="btnCancelEditPair" class="btn btn-light btn-sm border" style="display: none;" onclick="resetPairForm()" title="Cancelar edición">
+                                            <i class="bi bi-x-lg me-1"></i>Cancelar
+                                        </button>
+                                    </div>
+                                </div>
+
+                                <div class="table-responsive" style="max-height: 290px;">
+                                    <table class="table table-sm table-bordered align-middle small mb-0">
+                                        <thead class="table-light">
+                                            <tr>
+                                                <th>Pareja / Sala</th>
+                                                <th>Integrantes (E1 y E2)</th>
+                                                <th class="text-center">Estado</th>
+                                                <th class="text-end">Editar</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody id="teamPairsBody"></tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-dark fw-semibold" data-bs-dismiss="modal">Listo</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================================
+         MODAL 2: IMPORTAR PADRÓN EXCEL REAL Y GENERAR AGENDA
+    ========================================================================== -->
+    <div class="modal fade" id="scheduleModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-xl modal-dialog-centered modal-dialog-scrollable">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+                <div class="modal-header text-white" style="background-color: var(--slate-900);">
+                    <h5 class="modal-title fw-bold"><i class="bi bi-file-earmark-spreadsheet-fill me-2"></i>Analizador Real de Padrón Excel y Generador de Agenda</h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-7">
+                            <label class="form-label small fw-bold">1. Selecciona tu Archivo Padrón de Aspirantes (.xlsx, .xls, .csv) *</label>
+                            <div class="input-group input-group-sm">
+                                <input type="file" id="excelPadronFileInput" class="form-control" accept=".xlsx,.xls,.csv" onchange="analyzeUploadedPadron(this)">
+                                <button type="button" class="btn btn-outline-secondary" onclick="downloadSamplePadronExcel()" title="Descargar Excel de ejemplo con columnas extra para probar">
+                                    <i class="bi bi-download me-1"></i>Descargar ejemplo .xlsx
+                                </button>
+                            </div>
+                            <small class="text-muted">Detecta automáticamente encabezados aunque haya filas institucionales arriba o columnas extra.</small>
+                        </div>
+                        <div class="col-md-5">
+                            <label class="form-label small fw-bold">2. Plantilla de Preguntas con Contraseña (.xlsx)</label>
+                            <input type="file" class="form-control form-control-sm" accept=".xlsx,.xls">
+                            <small class="text-muted">Celda protegida de calificación: <code>Hoja1!G28</code>.</small>
+                        </div>
+                    </div>
+
+                    <!-- Diagnóstico en vivo del archivo subido -->
+                    <div id="excelAnalysisBox" class="card-sice p-3 mb-3 bg-light">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <span class="fw-bold small text-dark" id="excelFileSummaryTitle">
+                                <i class="bi bi-cpu-fill text-primary me-1"></i>Mapeo Inteligente de Columnas (Muestra precargada lista para probar con tu archivo real)
+                            </span>
+                            <span class="badge bg-primary-subtle text-primary border" id="excelSheetBadge">Hoja activa: Padrón_General</span>
+                        </div>
+
+                        <!-- Mapeo de las 4 columnas clave y columnas omitidas -->
+                        <div id="columnMappingBadges" class="d-flex flex-wrap gap-1 mb-2"></div>
+
+                        <!-- Métricas de diagnóstico e incidencias -->
+                        <div class="row g-2 mb-3" id="excelDiagnosticCards"></div>
+
+                        <!-- Filtro interactivo de valores únicos encontrados en "Estatus de la o el aspirante" -->
+                        <div class="bg-white p-2 px-3 rounded border mb-2">
+                            <div class="small fw-bold text-dark mb-1">
+                                <i class="bi bi-check2-square text-success me-1"></i>Selecciona qué valores de <em>"Estatus de la o el aspirante"</em> pasan a entrevista:
+                            </div>
+                            <div id="dynamicStatusCheckboxes" class="d-flex flex-wrap gap-3 small"></div>
+                        </div>
+
+                        <!-- Vista previa de registros analizados -->
+                        <div class="table-responsive bg-white rounded border" style="max-height: 220px;">
+                            <table class="table table-sm table-bordered align-middle small mb-0">
+                                <thead class="table-light sticky-top">
+                                    <tr>
+                                        <th style="width: 50px;">Fila</th>
+                                        <th>Folio de la o el aspirante</th>
+                                        <th>Clave de elector o SIAP</th>
+                                        <th>Nombre</th>
+                                        <th>Estatus de la o el aspirante</th>
+                                        <th>Diagnóstico</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="padronPreviewBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    <!-- Parámetros de generación de bloques -->
+                    <div class="row g-3">
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Fecha de Inicio</label>
+                            <input type="date" id="cfgStartDate" class="form-control form-control-sm" value="2026-11-25" onchange="recalculateCapacityAlert()">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-semibold">Días de Atención</label>
+                            <input type="number" id="cfgDays" class="form-control form-control-sm" value="2" min="1" max="15" onchange="recalculateCapacityAlert()">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-semibold">Hora Inicio</label>
+                            <input type="time" id="cfgStart" class="form-control form-control-sm" value="09:00" onchange="recalculateCapacityAlert()">
+                        </div>
+                        <div class="col-md-2">
+                            <label class="form-label small fw-semibold">Hora Fin</label>
+                            <input type="time" id="cfgEnd" class="form-control form-control-sm" value="14:00" onchange="recalculateCapacityAlert()">
+                        </div>
+                        <div class="col-md-3">
+                            <label class="form-label small fw-semibold">Duración Entrevista</label>
+                            <select id="cfgDuration" class="form-select form-select-sm" onchange="recalculateCapacityAlert()">
+                                <option value="30">30 minutos</option>
+                                <option value="45">45 minutos</option>
+                                <option value="60" selected>60 minutos</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div id="scheduleCalcBox" class="alert alert-primary mt-3 mb-0 small"></div>
+                </div>
+                <div class="modal-footer border-0">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cerrar</button>
+                    <button type="button" class="btn btn-primary fw-semibold" onclick="applyPadronAndGenerateSchedule()">
+                        <i class="bi bi-calendar-check-fill me-1"></i> Aplicar Padrón Filtrado y Generar Agenda
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================================
+         MODAL 3: CONTINGENCIA / REASIGNACIÓN POR PAREJA COMPLETA
+    ========================================================================== -->
+    <div class="modal fade" id="contingencyModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+                <div class="modal-header bg-warning-subtle border-0">
+                    <h5 class="modal-title fw-bold text-dark">
+                        <i class="bi bi-arrow-left-right me-2"></i>Reasignar Pareja Completa (Contingencia)
+                    </h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="alert alert-warning py-2 px-3 small mb-3">
+                        <i class="bi bi-shield-exclamation me-1"></i> <strong>Regla de negocio:</strong> Si uno de los dos entrevistadores no está disponible en el bloque, el candidato se reasigna a <strong>otra pareja completa</strong> libre en ese horario.
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">1. Candidato / Bloque afectado:</label>
+                        <select id="contingencyCandidateSelect" class="form-select" onchange="loadAvailablePairsForCandidate()"></select>
+                    </div>
+
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">2. Parejas completas disponibles en ese horario:</label>
+                        <div id="availablePairsBox" class="p-3 rounded-3 bg-light border"></div>
+                    </div>
+
+                    <div class="mb-0">
+                        <label class="form-label small fw-bold">3. Motivo de la contingencia (Bitácora):</label>
+                        <input type="text" id="contingencyReasonInput" class="form-control form-control-sm" value="Uno de los integrantes de la pareja reportó indisponibilidad en este bloque.">
+                    </div>
+
+                    <div id="contingencyLogBox" class="mt-3 pt-2 border-top small text-muted" style="display:none;"></div>
+                </div>
+                <div class="modal-footer border-0 pt-0 px-4 pb-4">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-dark fw-semibold" id="btnConfirmReassign" onclick="confirmPairReassignment()">
+                        <i class="bi bi-check-circle-fill me-1"></i> Confirmar Cambio de Pareja
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- =========================================================================
+         MODAL 4: INSPECTOR DE ARCHIVO EXCEL PROTEGIDO
+    ========================================================================== -->
+    <div class="modal fade" id="excelInspectorModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+                <div class="modal-header text-white" style="background-color: var(--indigo-700);">
+                    <h6 class="modal-title fw-bold"><i class="bi bi-file-earmark-spreadsheet-fill me-2"></i>Vista Previa de Evaluación Extraída</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4" id="excelInspectorContent"></div>
+            </div>
+        </div>
+    </div>
+
+    <!-- TOASTS DE NOTIFICACIÓN -->
+    <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastBox"></div>
+
+    <!-- Bootstrap 5.3 JS -->
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+    <script>
+        /**
+         * =====================================================================
+         * BASE DE DATOS EN MEMORIA (Simulación de MySQL + Endpoints JSON CI4)
+         * =====================================================================
+         */
+        const initialInterviewers = [
+            { id: 'INT-1', name: 'Lic. Ana Sofía Ruiz', role: 'Especialista Senior RH', user: 'aruiz', active: true },
+            { id: 'INT-2', name: 'Ing. Carlos Mora', role: 'Líder de Arquitectura TI', user: 'cmora', active: true },
+            { id: 'INT-3', name: 'Mtra. Sofía Vega', role: 'Coordinadora Operativa', user: 'svega', active: true },
+            { id: 'INT-4', name: 'Lic. Diego Torres', role: 'Gerente de Operaciones', user: 'dtorres', active: true },
+            { id: 'INT-5', name: 'Dra. Laura Méndez', role: 'Directora de Calidad', user: 'lmendez', active: true },
+            { id: 'INT-6', name: 'Ing. Javier Solís', role: 'Jefe de Proyectos', user: 'jsolis', active: true }
+        ];
+
+        const initialPairs = [
+            { id: 'PAR-A', name: 'Pareja A · Sala 1', e1Id: 'INT-1', e2Id: 'INT-2', active: true },
+            { id: 'PAR-B', name: 'Pareja B · Sala 2', e1Id: 'INT-3', e2Id: 'INT-4', active: true },
+            { id: 'PAR-C', name: 'Pareja C · Sala 3', e1Id: 'INT-5', e2Id: 'INT-6', active: true }
+        ];
+
+        const initialCandidates = [
+            {
+                id: 1,
+                date: '2026-11-25',
+                folio: 'ASP-2026-0101',
+                claveId: 'PRMN92041527H400',
+                tipoClave: 'Clave de Elector',
+                nombre: 'Juan Pérez Mendoza',
+                estatusPadron: 'Acreditado / Pasa a entrevista',
+                horario: '09:00 - 10:00',
+                horaInicio: '09:00',
+                pairId: 'PAR-A',
+                status: 'concluido', // pendiente | en_espera | en_entrevista | concluido
+                arrivalTime: '08:50',
+                eval1: { downloaded: true, uploaded: true, score: '94.5', fileName: 'ASP-2026-0101_JuanPerez_E1.xlsx', uploadTime: '09:55' },
+                eval2: { downloaded: true, uploaded: true, score: '92.0', fileName: 'ASP-2026-0101_JuanPerez_E2.xlsx', uploadTime: '09:57' }
+            },
+            {
+                id: 2,
+                date: '2026-11-25',
+                folio: 'ASP-2026-0102',
+                claveId: 'SIAP-8841209',
+                tipoClave: 'SIAP',
+                nombre: 'María Fernanda López',
+                estatusPadron: 'Acreditado / Pasa a entrevista',
+                horario: '09:00 - 10:00',
+                horaInicio: '09:00',
+                pairId: 'PAR-B',
+                status: 'en_entrevista',
+                arrivalTime: '08:54',
+                eval1: { downloaded: true, uploaded: true, score: '89.0', fileName: 'ASP-2026-0102_MariaLopez_E1.xlsx', uploadTime: '09:49' },
+                eval2: { downloaded: true, uploaded: false, score: null, fileName: null, uploadTime: null }
+            },
+            {
+                id: 3,
+                date: '2026-11-25',
+                folio: 'ASP-2026-0103',
+                claveId: 'DZCR90110827H102',
+                tipoClave: 'Clave de Elector',
+                nombre: 'Roberto Carlos Díaz',
+                estatusPadron: 'Acreditado / Pasa a entrevista',
+                horario: '10:00 - 11:00',
+                horaInicio: '10:00',
+                pairId: 'PAR-A',
+                status: 'en_espera',
+                arrivalTime: '09:52',
+                eval1: { downloaded: false, uploaded: false, score: null, fileName: null, uploadTime: null },
+                eval2: { downloaded: false, uploaded: false, score: null, fileName: null, uploadTime: null }
+            },
+            {
+                id: 4,
+                date: '2026-11-25',
+                folio: 'ASP-2026-0104',
+                claveId: 'SIAP-9023411',
+                tipoClave: 'SIAP',
+                nombre: 'Valeria Gómez Castro',
+                estatusPadron: 'Acreditado / Pasa a entrevista',
+                horario: '10:00 - 11:00',
+                horaInicio: '10:00',
+                pairId: 'PAR-B',
+                status: 'pendiente',
+                arrivalTime: null,
+                eval1: { downloaded: false, uploaded: false, score: null, fileName: null, uploadTime: null },
+                eval2: { downloaded: false, uploaded: false, score: null, fileName: null, uploadTime: null }
+            },
+            {
+                id: 5,
+                date: '2026-11-25',
+                folio: 'ASP-2026-0105',
+                claveId: 'RMSA95021927H801',
+                tipoClave: 'Clave de Elector',
+                nombre: 'Alejandro Ramírez Silva',
+                estatusPadron: 'Acreditado / Pasa a entrevista',
+                horario: '11:00 - 12:00',
+                horaInicio: '11:00',
+                pairId: 'PAR-C',
+                status: 'pendiente',
+                arrivalTime: null,
+                eval1: { downloaded: false, uploaded: false, score: null, fileName: null, uploadTime: null },
+                eval2: { downloaded: false, uploaded: false, score: null, fileName: null, uploadTime: null }
+            },
+            {
+                id: 6,
+                date: '2026-11-26',
+                folio: 'ASP-2026-0201',
+                claveId: 'SIAP-7751094',
+                tipoClave: 'SIAP',
+                nombre: 'Diana Patricia Ortiz',
+                estatusPadron: 'Acreditado / Pasa a entrevista',
+                horario: '09:00 - 10:00',
+                horaInicio: '09:00',
+                pairId: 'PAR-A',
+                status: 'pendiente',
+                arrivalTime: null,
+                eval1: { downloaded: false, uploaded: false, score: null, fileName: null, uploadTime: null },
+                eval2: { downloaded: false, uploaded: false, score: null, fileName: null, uploadTime: null }
+            }
+        ];
+
+        // Simulación de filas crudas de un Excel institucional con columnas extra
+        const rawExcelSampleRows = [
+            { unidad: 'Delegación Centro', folio: 'ASP-2026-0101', claveId: 'PRMN92041527H400', nombre: 'Juan Pérez Mendoza', tel: '993-120-4411', estatus: 'Acreditado / Pasa a entrevista', obs: 'Documentación completa' },
+            { unidad: 'Subdelegación Norte', folio: 'ASP-2026-0102', claveId: 'SIAP-8841209', nombre: 'María Fernanda López', tel: '993-218-9902', estatus: 'Acreditado / Pasa a entrevista', obs: 'Personal interno SIAP' },
+            { unidad: 'Delegación Centro', folio: 'ASP-2026-0108', claveId: 'LUGM89071227M300', nombre: 'Luis Gerardo Morales', tel: '937-102-8871', estatus: 'No acreditado (Examen técnico)', obs: 'Excluido automáticamente' },
+            { unidad: 'Subdelegación Sur', folio: 'ASP-2026-0103', claveId: 'DZCR90110827H102', nombre: 'Roberto Carlos Díaz', tel: '993-451-0023', estatus: 'Acreditado / Pasa a entrevista', obs: 'Validado en mesa 1' }
+        ];
+
+        let interviewers = JSON.parse(JSON.stringify(initialInterviewers));
+        let pairs = JSON.parse(JSON.stringify(initialPairs));
+        let candidates = JSON.parse(JSON.stringify(initialCandidates));
+        let contingencyLogs = [];
+        let activeRole = 'admin';
+
+        // Estado del analizador real de Excel
+        let analyzedPadronState = {
+            fileName: 'Muestra_Padron_Institucional.xlsx',
+            sheetName: 'Aspirantes_2026',
+            totalRows: rawExcelSampleRows.length,
+            mappedHeaders: {
+                folio: 'Folio de la o el aspirante',
+                claveId: 'Clave de elector o SIAP',
+                nombre: 'Nombre',
+                estatus: 'Estatus de la o el aspirante'
+            },
+            ignoredHeaders: ['Unidad', 'Teléfono', 'Observaciones'],
+            records: [],
+            allowedStatuses: new Set(['Acreditado / Pasa a entrevista'])
+        };
+
+        // Instancias de Modales Bootstrap
+        let modalTeam, modalSchedule, modalContingency, modalInspector;
+
+        /**
+         * =====================================================================
+         * UTILIDADES DE NAVEGACIÓN, AJAX SIMULADO Y HELPERS
+         * =====================================================================
+         */
+        function switchRole(role) {
+            activeRole = role;
+            document.querySelectorAll('.role-nav .btn').forEach(btn => {
+                btn.classList.toggle('active', btn.dataset.role === role);
+            });
+            document.querySelectorAll('.role-section').forEach(sec => {
+                sec.style.display = 'none';
+            });
+            document.getElementById(`view-${role}`).style.display = 'block';
+
+            if (role === 'admin') renderAdminView();
+            if (role === 'guia') renderGuiaView();
+            if (role === 'entrevistador') renderInterviewerView();
+        }
+
+        function ajaxRequest(callback, message = '', type = 'success') {
+            const bar = document.getElementById('ajaxSpinnerBar');
+            bar.style.setProperty('display', 'flex', 'important');
+            setTimeout(() => {
+                bar.style.setProperty('display', 'none', 'important');
+                if (typeof callback === 'function') callback();
+                if (message) notify(message, type);
+            }, 220);
+        }
+
+        function notify(message, type = 'success') {
+            const box = document.getElementById('toastBox');
+            const bgMap = {
+                success: 'text-bg-success',
+                warning: 'text-bg-warning',
+                danger: 'text-bg-danger',
+                primary: 'text-bg-primary'
+            };
+            const el = document.createElement('div');
+            el.className = `toast align-items-center ${bgMap[type] || 'text-bg-dark'} border-0 show mb-2 shadow`;
+            el.setAttribute('role', 'alert');
+            el.innerHTML = `
+                <div class="d-flex">
+                    <div class="toast-body small fw-semibold">${message}</div>
+                    <button type="button" class="btn-close btn-close-white me-2 m-auto" onclick="this.closest('.toast').remove()"></button>
+                </div>
+            `;
+            box.appendChild(el);
+            setTimeout(() => el.remove(), 3800);
+        }
+
+        function getInterviewer(id) {
+            return interviewers.find(i => i.id === id) || { id: '', name: 'Sin asignar', role: '-', user: '-', active: false };
+        }
+
+        function getPair(id) {
+            return pairs.find(p => p.id === id) || { id: '', name: 'Sin pareja', e1Id: '', e2Id: '', active: false };
+        }
+
+        function getStatusBadge(status, arrivalTime) {
+            if (status === 'pendiente') {
+                return `<span class="badge bg-secondary-subtle text-secondary border">Pendiente de llegada</span>`;
+            }
+            if (status === 'en_espera') {
+                return `<span class="badge bg-warning-subtle text-dark border border-warning">En espera (${arrivalTime || 'Hoy'})</span>`;
+            }
+            if (status === 'en_entrevista') {
+                return `<span class="badge bg-primary-subtle text-primary border border-primary">En entrevista</span>`;
+            }
+            return `<span class="badge bg-success-subtle text-success border border-success">Concluida</span>`;
+        }
+
+        function downloadSimulatedBlob(filename, content) {
+            const blob = new Blob([content], { type: 'text/plain;charset=utf-8' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            URL.revokeObjectURL(url);
+        }
+
+        function resetDemo() {
+            ajaxRequest(() => {
+                interviewers = JSON.parse(JSON.stringify(initialInterviewers));
+                pairs = JSON.parse(JSON.stringify(initialPairs));
+                candidates = JSON.parse(JSON.stringify(initialCandidates));
+                contingencyLogs = [];
+                initDefaultPadronAnalysis();
+                syncDateFilterOptions();
+                syncPairDropdowns();
+                switchRole(activeRole);
+            }, 'Datos de prueba restablecidos al estado inicial.', 'primary');
+        }
+
+        function syncDateFilterOptions() {
+            const dateSel = document.getElementById('adminDateFilter');
+            if (!dateSel) return;
+            const prev = dateSel.value;
+            const uniqueDates = [...new Set(candidates.map(c => c.date))].sort();
+            if (uniqueDates.length === 0) return;
+
+            dateSel.innerHTML = uniqueDates.map((d, idx) => {
+                const label = idx === 0 ? `${d} (Jornada 1)` : `${d} (Jornada ${idx + 1})`;
+                return `<option value="${d}">${label}</option>`;
+            }).join('');
+
+            dateSel.value = uniqueDates.includes(prev) ? prev : uniqueDates[0];
+        }
+
+        function syncPairDropdowns() {
+            const filterSel = document.getElementById('adminPairFilter');
+            if (filterSel) {
+                const currentVal = filterSel.value;
+                const activePairs = pairs.filter(p => p.active);
+                filterSel.innerHTML = `<option value="all">Todas las parejas activas (${activePairs.length})</option>` +
+                    activePairs.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
+                filterSel.value = activePairs.some(p => p.id === currentVal) ? currentVal : 'all';
+            }
+        }
+
+        /**
+         * =====================================================================
+         * 1. LÓGICA DE ADMINISTRADOR Y GESTIÓN DE EQUIPO/PAREJAS
+         * =====================================================================
+         */
+        function openTeamModal() {
+            if (!modalTeam) modalTeam = new bootstrap.Modal(document.getElementById('teamModal'));
+            renderTeamModalTables();
+            modalTeam.show();
+        }
+
+        function renderTeamModalTables() {
+            const editingPairId = document.getElementById('editPairId')?.value || '';
+            const editingPair = editingPairId ? pairs.find(p => p.id === editingPairId) : null;
+
+            // Mapa de asignación actual de cada entrevistador en parejas activas
+            const assignmentMap = new Map();
+            pairs.filter(p => p.active).forEach(p => {
+                assignmentMap.set(p.e1Id, `${p.name} (E1)`);
+                assignmentMap.set(p.e2Id, `${p.name} (E2)`);
+            });
+
+            const tbodyInt = document.getElementById('teamInterviewersBody');
+            tbodyInt.innerHTML = interviewers.map(i => {
+                const assignedLabel = assignmentMap.get(i.id);
+                const assignBadge = assignedLabel
+                    ? `<span class="badge bg-primary-subtle text-primary border mt-1"><i class="bi bi-diagram-2 me-1"></i>${assignedLabel}</span>`
+                    : `<span class="badge bg-warning-subtle text-dark border border-warning-subtle mt-1">Sin asignar</span>`;
+
+                return `
+                    <tr>
+                        <td>
+                            <div class="fw-bold text-dark">${i.name}</div>
+                            <div class="text-muted" style="font-size:0.75rem;">${i.role}</div>
+                            <div>${assignBadge}</div>
+                        </td>
+                        <td class="font-monospace">${i.user}</td>
+                        <td>
+                            <span class="badge ${i.active ? 'bg-success-subtle text-success' : 'bg-secondary-subtle text-secondary'}">
+                                ${i.active ? 'Activo' : 'Inactivo'}
+                            </span>
+                        </td>
+                        <td class="text-end">
+                            <button class="btn btn-xs btn-outline-primary py-0 px-2" onclick="editInterviewer('${i.id}')" title="Editar entrevistador">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+
+            // Entrevistadores disponibles (incluye los de la pareja en edición para permitir editar/intercambiar)
+            const occupiedByOtherPairs = new Set();
+            pairs.filter(p => p.active && p.id !== editingPairId).forEach(p => {
+                occupiedByOtherPairs.add(p.e1Id);
+                occupiedByOtherPairs.add(p.e2Id);
+            });
+
+            const availableInts = interviewers.filter(i =>
+                (i.active && !occupiedByOtherPairs.has(i.id)) ||
+                (editingPair && (i.id === editingPair.e1Id || i.id === editingPair.e2Id))
+            );
+
+            const optionsHtml = availableInts.length > 0
+                ? `<option value="">-- Seleccionar --</option>` + availableInts.map(i => `<option value="${i.id}">${i.name}</option>`).join('')
+                : `<option value="">Sin entrevistadores libres (da de alta más)</option>`;
+
+            const selE1 = document.getElementById('pairE1Select');
+            const selE2 = document.getElementById('pairE2Select');
+            selE1.innerHTML = optionsHtml;
+            selE2.innerHTML = optionsHtml;
+
+            if (editingPair) {
+                selE1.value = editingPair.e1Id;
+                selE2.value = editingPair.e2Id;
+            }
+
+            const tbodyPairs = document.getElementById('teamPairsBody');
+            tbodyPairs.innerHTML = pairs.map(p => {
+                const e1 = getInterviewer(p.e1Id);
+                const e2 = getInterviewer(p.e2Id);
+                const isEditingRow = p.id === editingPairId;
+                return `
+                    <tr class="${isEditingRow ? 'table-primary' : ''}">
+                        <td class="fw-bold text-primary">${p.name}</td>
+                        <td>
+                            <div><span class="badge bg-primary-subtle text-primary me-1">E1</span>${e1.name}</div>
+                            <div class="mt-1"><span class="badge bg-light text-dark border me-1">E2</span>${e2.name}</div>
+                        </td>
+                        <td class="text-center">
+                            <button class="btn btn-xs ${p.active ? 'btn-success' : 'btn-outline-secondary'} py-0 px-2" onclick="togglePairActive('${p.id}')">
+                                ${p.active ? 'Activa' : 'Inactiva'}
+                            </button>
+                        </td>
+                        <td class="text-end">
+                            <button class="btn btn-xs btn-outline-primary py-0 px-2" onclick="editPair('${p.id}')" title="Editar pareja">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+        function editPair(pairId) {
+            const pair = pairs.find(p => p.id === pairId);
+            if (!pair) return;
+
+            document.getElementById('editPairId').value = pair.id;
+            document.getElementById('pairNameInput').value = pair.name;
+            document.getElementById('pairFormTitle').innerHTML =
+                `<i class="bi bi-pencil-square me-1"></i>Editando: <span class="text-dark">${pair.name}</span>`;
+            document.getElementById('btnSavePair').className = 'btn btn-primary btn-sm fw-semibold flex-grow-1';
+            document.getElementById('btnSavePair').innerHTML = '<i class="bi bi-save me-1"></i>Guardar Cambios de Pareja';
+            document.getElementById('btnCancelEditPair').style.display = 'inline-block';
+
+            renderTeamModalTables();
+        }
+
+        function resetPairForm() {
+            document.getElementById('editPairId').value = '';
+            document.getElementById('pairNameInput').value = '';
+            document.getElementById('pairFormTitle').innerHTML =
+                '<i class="bi bi-diagram-2-fill me-1"></i>2. Conformar / Editar Parejas (Sin Duplicados Activos)';
+            document.getElementById('btnSavePair').className = 'btn btn-success btn-sm fw-semibold flex-grow-1';
+            document.getElementById('btnSavePair').innerHTML = '<i class="bi bi-plus-circle-fill me-1"></i>Registrar Nueva Pareja Evaluadora';
+            document.getElementById('btnCancelEditPair').style.display = 'none';
+
+            renderTeamModalTables();
+        }
+
+        function savePairForm() {
+            const editId = document.getElementById('editPairId').value;
+            const name = document.getElementById('pairNameInput').value.trim();
+            const e1Id = document.getElementById('pairE1Select').value;
+            const e2Id = document.getElementById('pairE2Select').value;
+
+            if (!name || !e1Id || !e2Id) {
+                notify('Ingresa nombre de la pareja/sala y selecciona ambos entrevistadores.', 'danger');
+                return;
+            }
+            if (e1Id === e2Id) {
+                notify('Entrevistador 1 y Entrevistador 2 deben ser personas distintas.', 'danger');
+                return;
+            }
+
+            ajaxRequest(() => {
+                if (editId) {
+                    const target = pairs.find(p => p.id === editId);
+                    if (target) {
+                        target.name = name;
+                        target.e1Id = e1Id;
+                        target.e2Id = e2Id;
+                    }
+                    resetPairForm();
+                } else {
+                    pairs.push({
+                        id: 'PAR-' + String.fromCharCode(65 + pairs.length),
+                        name,
+                        e1Id,
+                        e2Id,
+                        active: true
+                    });
+                    resetPairForm();
+                }
+                syncPairDropdowns();
+                renderAdminView();
+                if (activeRole === 'entrevistador') renderInterviewerView();
+            }, editId ? `Pareja "${name}" actualizada correctamente.` : `Pareja "${name}" conformada y disponible para asignación.`);
+        }
+
+        function resetInterviewerForm() {
+            document.getElementById('editIntId').value = '';
+            document.getElementById('intNameInput').value = '';
+            document.getElementById('intRoleInput').value = '';
+            document.getElementById('intUserInput').value = '';
+            document.getElementById('intActiveInput').value = 'true';
+        }
+
+        function saveInterviewerForm() {
+            const id = document.getElementById('editIntId').value;
+            const name = document.getElementById('intNameInput').value.trim();
+            const role = document.getElementById('intRoleInput').value.trim();
+            const user = document.getElementById('intUserInput').value.trim().toLowerCase();
+            const active = document.getElementById('intActiveInput').value === 'true';
+
+            if (!name || !role || !user) {
+                notify('Completa Nombre, Puesto y Usuario del entrevistador.', 'danger');
+                return;
+            }
+
+            ajaxRequest(() => {
+                if (id) {
+                    const target = interviewers.find(i => i.id === id);
+                    if (target) {
+                        target.name = name;
+                        target.role = role;
+                        target.user = user;
+                        target.active = active;
+                    }
+                } else {
+                    interviewers.push({
+                        id: 'INT-' + (interviewers.length + 1),
+                        name,
+                        role,
+                        user,
+                        active
+                    });
+                }
+                resetInterviewerForm();
+                renderTeamModalTables();
+                renderAdminView();
+            }, id ? 'Entrevistador actualizado.' : 'Nuevo entrevistador registrado.');
+        }
+
+        function createPairForm() {
+            const name = document.getElementById('pairNameInput').value.trim();
+            const e1Id = document.getElementById('pairE1Select').value;
+            const e2Id = document.getElementById('pairE2Select').value;
+
+            if (!name || !e1Id || !e2Id) {
+                notify('Ingresa nombre de la pareja/sala y selecciona ambos entrevistadores.', 'danger');
+                return;
+            }
+            if (e1Id === e2Id) {
+                notify('Entrevistador 1 y Entrevistador 2 deben ser personas distintas.', 'danger');
+                return;
+            }
+
+            ajaxRequest(() => {
+                pairs.push({
+                    id: 'PAR-' + String.fromCharCode(65 + pairs.length),
+                    name,
+                    e1Id,
+                    e2Id,
+                    active: true
+                });
+                document.getElementById('pairNameInput').value = '';
+                renderTeamModalTables();
+                syncPairDropdowns();
+                renderAdminView();
+            }, `Pareja "${name}" conformada y disponible para asignación.`);
+        }
+
+        function togglePairActive(pairId) {
+            const p = pairs.find(x => x.id === pairId);
+            if (!p) return;
+            ajaxRequest(() => {
+                p.active = !p.active;
+                renderTeamModalTables();
+                syncPairDropdowns();
+                renderAdminView();
+            }, `Estado de ${p.name} actualizado.`, 'primary');
+        }
+
+        function renderAdminView() {
+            syncDateFilterOptions();
+            syncPairDropdowns();
+            const dateVal = document.getElementById('adminDateFilter').value;
+            const pairVal = document.getElementById('adminPairFilter').value;
+            const searchVal = document.getElementById('adminSearchFilter').value.toLowerCase();
+
+            const dayRecords = candidates.filter(c => c.date === dateVal);
+            const filtered = dayRecords.filter(c => {
+                const matchPair = pairVal === 'all' || c.pairId === pairVal;
+                const matchText = c.folio.toLowerCase().includes(searchVal) ||
+                                  c.nombre.toLowerCase().includes(searchVal) ||
+                                  c.claveId.toLowerCase().includes(searchVal);
+                return matchPair && matchText;
+            });
+
+            const total = dayRecords.length;
+            const enSala = dayRecords.filter(c => ['en_espera', 'en_entrevista'].includes(c.status)).length;
+            const concluidos = dayRecords.filter(c => c.eval1.uploaded && c.eval2.uploaded).length;
+            const archivosFaltantes = dayRecords.reduce((sum, c) => sum + (c.eval1.uploaded ? 0 : 1) + (c.eval2.uploaded ? 0 : 1), 0);
+
+            document.getElementById('adminKpis').innerHTML = `
+                <div class="col-6 col-xl-3">
+                    <div class="card-sice kpi-card p-3">
+                        <small class="text-muted fw-semibold">Programados en Jornada</small>
+                        <div class="d-flex justify-content-between align-items-center mt-1">
+                            <h3 class="fw-bold mb-0">${total}</h3>
+                            <span class="badge bg-light text-dark border">${pairs.filter(p => p.active).length} parejas activas</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-xl-3">
+                    <div class="card-sice kpi-card kpi-info p-3">
+                        <small class="text-muted fw-semibold">En Espera / En Entrevista</small>
+                        <div class="d-flex justify-content-between align-items-center mt-1">
+                            <h3 class="fw-bold mb-0 text-primary">${enSala}</h3>
+                            <i class="bi bi-people fs-4 text-primary opacity-50"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-xl-3">
+                    <div class="card-sice kpi-card kpi-success p-3">
+                        <small class="text-muted fw-semibold">Evaluaciones Completas (2/2)</small>
+                        <div class="d-flex justify-content-between align-items-center mt-1">
+                            <h3 class="fw-bold mb-0 text-success">${concluidos} / ${total}</h3>
+                            <i class="bi bi-file-earmark-check-fill fs-4 text-success opacity-50"></i>
+                        </div>
+                    </div>
+                </div>
+                <div class="col-6 col-xl-3">
+                    <div class="card-sice kpi-card kpi-warning p-3">
+                        <small class="text-muted fw-semibold">Archivos Excel Pendientes</small>
+                        <div class="d-flex justify-content-between align-items-center mt-1">
+                            <h3 class="fw-bold mb-0 text-warning">${archivosFaltantes}</h3>
+                            <i class="bi bi-hourglass-split fs-4 text-warning opacity-75"></i>
+                        </div>
+                    </div>
+                </div>
+            `;
+
+            document.getElementById('adminResultCount').textContent = `${filtered.length} candidato(s)`;
+
+            const tbody = document.getElementById('adminTableBody');
+            if (filtered.length === 0) {
+                tbody.innerHTML = `<tr><td colspan="4" class="text-center py-4 text-muted">No hay registros para los filtros seleccionados.</td></tr>`;
+                return;
+            }
+
+            tbody.innerHTML = filtered.map(c => {
+                const pair = getPair(c.pairId);
+                const e1 = getInterviewer(pair.e1Id);
+                const e2 = getInterviewer(pair.e2Id);
+
+                const score1 = c.eval1.uploaded
+                    ? `<span class="score-pill bg-success-subtle text-success border border-success-subtle">${c.eval1.score} / 100</span>`
+                    : `<span class="text-muted small fst-italic">Pendiente</span>`;
+
+                const score2 = c.eval2.uploaded
+                    ? `<span class="score-pill bg-success-subtle text-success border border-success-subtle">${c.eval2.score} / 100</span>`
+                    : `<span class="text-muted small fst-italic">Pendiente</span>`;
+
+                const file1Btn = c.eval1.uploaded
+                    ? `<button class="btn btn-sm btn-outline-success fw-semibold" onclick="inspectExcelFile('${c.folio}', '${c.nombre}', '${e1.name}', '${c.eval1.score}', '${c.eval1.fileName}', '${c.eval1.uploadTime}')">
+                         <i class="bi bi-file-earmark-excel-fill me-1"></i>Archivo 1
+                       </button>`
+                    : `<span class="badge bg-light text-secondary border">Sin subir</span>`;
+
+                const file2Btn = c.eval2.uploaded
+                    ? `<button class="btn btn-sm btn-outline-success fw-semibold" onclick="inspectExcelFile('${c.folio}', '${c.nombre}', '${e2.name}', '${c.eval2.score}', '${c.eval2.fileName}', '${c.eval2.uploadTime}')">
+                         <i class="bi bi-file-earmark-excel-fill me-1"></i>Archivo 2
+                       </button>`
+                    : `<span class="badge bg-light text-secondary border">Sin subir</span>`;
+
+                return `
+                    <tr class="row-candidate-top">
+                        <td rowspan="2" class="cell-candidate-merged p-3">
+                            <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-1">
+                                <span class="badge bg-dark">${c.folio}</span>
+                                ${getStatusBadge(c.status, c.arrivalTime)}
+                            </div>
+                            <div class="fw-bold fs-6 text-dark mb-1">${c.nombre}</div>
+                            <div class="small mb-1">
+                                <span class="badge bg-light text-dark border font-monospace">
+                                    <i class="bi bi-person-vcard me-1 text-primary"></i>${c.tipoClave}: ${c.claveId}
+                                </span>
+                            </div>
+                            <div class="small text-success fw-medium mb-1" style="font-size: 0.76rem;">
+                                <i class="bi bi-patch-check-fill me-1"></i>${c.estatusPadron}
+                            </div>
+                            <div class="small text-muted mb-2">
+                                <i class="bi bi-clock me-1"></i>${c.horario} &bull; <strong class="text-primary">${pair.name}</strong>
+                            </div>
+                            <button class="btn btn-xs btn-outline-warning text-dark fw-semibold py-1 px-2" style="font-size: 0.75rem;" onclick="openContingencyModal(${c.id})">
+                                <i class="bi bi-arrow-left-right me-1"></i>Reasignar Pareja
+                            </button>
+                        </td>
+                        <td class="py-2 px-3">
+                            <span class="badge bg-primary-subtle text-primary me-1">E1</span>
+                            <strong class="text-dark">${e1.name}</strong>
+                            <div class="small text-muted">${e1.role}</div>
+                        </td>
+                        <td class="text-center py-2 px-3">${score1}</td>
+                        <td class="text-center py-2 px-3">${file1Btn}</td>
+                    </tr>
+                    <tr class="row-candidate-bottom">
+                        <td class="py-2 px-3">
+                            <span class="badge bg-indigo-subtle text-dark border me-1">E2</span>
+                            <strong class="text-dark">${e2.name}</strong>
+                            <div class="small text-muted">${e2.role}</div>
+                        </td>
+                        <td class="text-center py-2 px-3">${score2}</td>
+                        <td class="text-center py-2 px-3">${file2Btn}</td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function inspectExcelFile(folio, candName, intName, score, fileName, time) {
+            if (!modalInspector) modalInspector = new bootstrap.Modal(document.getElementById('excelInspectorModal'));
+            document.getElementById('excelInspectorContent').innerHTML = `
+                <div class="d-flex align-items-center justify-content-between mb-3">
+                    <span class="badge bg-success-subtle text-success border border-success"><i class="bi bi-shield-lock-fill me-1"></i>Excel Protegido Verificado</span>
+                    <small class="text-muted">Recibido: ${time} hrs</small>
+                </div>
+                <h5 class="fw-bold mb-1">${fileName}</h5>
+                <p class="small text-muted mb-3">Evaluador: <strong>${intName}</strong></p>
+                <table class="table table-bordered table-sm small mb-3">
+                    <tr><th class="bg-light w-40">Candidato</th><td>${folio} - ${candName}</td></tr>
+                    <tr><th class="bg-light">Celda Extraída (Hoja1!G28)</th><td class="fw-bold text-success fs-6">${score} / 100</td></tr>
+                    <tr><th class="bg-light">Estado de Estructura</th><td>Bloqueo de preguntas intacto</td></tr>
+                </table>
+                <div class="d-grid">
+                    <button class="btn btn-primary btn-sm fw-semibold" onclick="downloadSimulatedBlob('${fileName}', 'Evaluacion ${folio} - ${candName} | Evaluador: ${intName} | Calificacion: ${score}')">
+                        <i class="bi bi-download me-1"></i> Descargar Archivo Excel (.xlsx)
+                    </button>
+                </div>
+            `;
+            modalInspector.show();
+        }
+
+        /**
+         * =====================================================================
+         * ANALIZADOR REAL DE ARCHIVOS EXCEL (.xlsx / .xls / .csv) CON SHEETJS
+         * =====================================================================
+         */
+        function normalizeHeader(str) {
+            return String(str || '')
+                .normalize('NFD')
+                .replace(/[\u0300-\u036f]/g, '')
+                .toLowerCase()
+                .replace(/[^a-z0-9\s]/g, ' ')
+                .replace(/\s+/g, ' ')
+                .trim();
+        }
+
+        function detectColumnIndices(headerRow) {
+            const normalized = headerRow.map(h => normalizeHeader(h));
+            const findCol = (predicates) => {
+                for (const pred of predicates) {
+                    const idx = normalized.findIndex(pred);
+                    if (idx !== -1) return idx;
+                }
+                return -1;
+            };
+
+            const folioIdx = findCol([
+                h => h === 'folio de la o el aspirante',
+                h => h.includes('folio') && h.includes('aspirante'),
+                h => h.includes('folio')
+            ]);
+
+            const claveIdx = findCol([
+                h => h === 'clave de elector o siap',
+                h => h.includes('clave de elector') || h.includes('siap'),
+                h => h.includes('clave') || h.includes('elector')
+            ]);
+
+            const nombreIdx = findCol([
+                h => h === 'nombre' || h === 'nombre completo' || h === 'nombre del aspirante',
+                h => h.includes('nombre') && !h.includes('archivo') && !h.includes('unidad')
+            ]);
+
+            const estatusIdx = findCol([
+                h => h === 'estatus de la o el aspirante',
+                h => h.includes('estatus') && h.includes('aspirante'),
+                h => h.includes('estatus') || h.includes('estado')
+            ]);
+
+            return { folioIdx, claveIdx, nombreIdx, estatusIdx };
+        }
+
+        function isDefaultEligibleStatus(statusText) {
+            const norm = normalizeHeader(statusText);
+            if (!norm) return false;
+            if (norm.includes('no acreditado') || norm.includes('rechazado') || norm.includes('cancelado') || norm.includes('baja') || norm.includes('no cumple')) {
+                return false;
+            }
+            return norm.includes('acreditado') || norm.includes('pasa') || norm.includes('entrevista') || norm.includes('activo') || norm.includes('apto') || norm.includes('aprobado');
+        }
+
+        function initDefaultPadronAnalysis() {
+            const seenFolios = new Set();
+            const records = rawExcelSampleRows.map((r, i) => {
+                const dup = seenFolios.has(r.folio);
+                seenFolios.add(r.folio);
+                return {
+                    rowNum: i + 2,
+                    folio: r.folio,
+                    claveId: r.claveId,
+                    nombre: r.nombre,
+                    estatus: r.estatus,
+                    isDuplicateFolio: dup,
+                    missingFields: []
+                };
+            });
+
+            analyzedPadronState = {
+                fileName: 'Muestra_Padron_Institucional.xlsx (Sube tu archivo arriba para analizarlo en vivo)',
+                sheetName: 'Padron_General',
+                totalRows: records.length,
+                mappedHeaders: {
+                    folio: 'Folio de la o el aspirante',
+                    claveId: 'Clave de elector o SIAP',
+                    nombre: 'Nombre',
+                    estatus: 'Estatus de la o el aspirante'
+                },
+                ignoredHeaders: ['Unidad', 'Teléfono', 'Observaciones'],
+                records,
+                allowedStatuses: new Set(['Acreditado / Pasa a entrevista'])
+            };
+        }
+
+        function openScheduleModal() {
+            if (!modalSchedule) modalSchedule = new bootstrap.Modal(document.getElementById('scheduleModal'));
+            if (analyzedPadronState.records.length === 0) initDefaultPadronAnalysis();
+            renderPadronAnalysisUI();
+            modalSchedule.show();
+        }
+
+        function analyzeUploadedPadron(inputEl) {
+            const file = inputEl.files && inputEl.files[0];
+            if (!file) return;
+
+            if (typeof XLSX === 'undefined') {
+                notify('La librería SheetJS aún está cargando. Intenta de nuevo en un segundo.', 'warning');
+                return;
+            }
+
+            const bar = document.getElementById('ajaxSpinnerBar');
+            bar.style.setProperty('display', 'flex', 'important');
+
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array' });
+                    const firstSheetName = workbook.SheetNames[0];
+                    const sheet = workbook.Sheets[firstSheetName];
+                    const matrix = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' });
+
+                    let headerRowIdx = -1;
+                    let colMap = null;
+                    for (let r = 0; r < Math.min(matrix.length, 15); r++) {
+                        const row = matrix[r] || [];
+                        const candidateMap = detectColumnIndices(row);
+                        const foundCount = [candidateMap.folioIdx, candidateMap.claveIdx, candidateMap.nombreIdx, candidateMap.estatusIdx].filter(x => x !== -1).length;
+                        if (foundCount >= 3) {
+                            headerRowIdx = r;
+                            colMap = candidateMap;
+                            break;
+                        }
+                    }
+
+                    if (headerRowIdx === -1 || !colMap) {
+                        bar.style.setProperty('display', 'none', 'important');
+                        notify('No se detectaron los encabezados requeridos (Folio, Clave/SIAP, Nombre, Estatus) en las primeras 15 filas.', 'danger');
+                        return;
+                    }
+
+                    const headerRow = matrix[headerRowIdx];
+                    const usedIndices = new Set([colMap.folioIdx, colMap.claveIdx, colMap.nombreIdx, colMap.estatusIdx].filter(x => x !== -1));
+                    const ignoredHeaders = headerRow
+                        .map((h, idx) => (!usedIndices.has(idx) && String(h).trim() !== '' ? String(h).trim() : null))
+                        .filter(Boolean);
+
+                    const seenFolios = new Set();
+                    const parsedRecords = [];
+                    const detectedAllowed = new Set();
+                    const allStatuses = new Set();
+
+                    for (let r = headerRowIdx + 1; r < matrix.length; r++) {
+                        const row = matrix[r] || [];
+                        const folio = colMap.folioIdx !== -1 ? String(row[colMap.folioIdx] ?? '').trim() : '';
+                        const claveId = colMap.claveIdx !== -1 ? String(row[colMap.claveIdx] ?? '').trim() : '';
+                        const nombre = colMap.nombreIdx !== -1 ? String(row[colMap.nombreIdx] ?? '').trim() : '';
+                        const estatus = colMap.estatusIdx !== -1 ? String(row[colMap.estatusIdx] ?? '').trim() : 'Sin estatus';
+
+                        if (!folio && !claveId && !nombre) continue;
+
+                        const missingFields = [];
+                        if (!folio) missingFields.push('Folio');
+                        if (!claveId) missingFields.push('Clave/SIAP');
+                        if (!nombre) missingFields.push('Nombre');
+
+                        const isDuplicateFolio = folio !== '' && seenFolios.has(folio);
+                        if (folio !== '') seenFolios.add(folio);
+
+                        allStatuses.add(estatus);
+                        if (isDefaultEligibleStatus(estatus)) {
+                            detectedAllowed.add(estatus);
+                        }
+
+                        parsedRecords.push({
+                            rowNum: r + 1,
+                            folio,
+                            claveId,
+                            nombre,
+                            estatus,
+                            isDuplicateFolio,
+                            missingFields
+                        });
+                    }
+
+                    if (detectedAllowed.size === 0) {
+                        allStatuses.forEach(s => detectedAllowed.add(s));
+                    }
+
+                    analyzedPadronState = {
+                        fileName: file.name,
+                        sheetName: firstSheetName,
+                        totalRows: parsedRecords.length,
+                        mappedHeaders: {
+                            folio: colMap.folioIdx !== -1 ? String(headerRow[colMap.folioIdx]) : 'No encontrada',
+                            claveId: colMap.claveIdx !== -1 ? String(headerRow[colMap.claveIdx]) : 'No encontrada',
+                            nombre: colMap.nombreIdx !== -1 ? String(headerRow[colMap.nombreIdx]) : 'No encontrada',
+                            estatus: colMap.estatusIdx !== -1 ? String(headerRow[colMap.estatusIdx]) : 'No encontrada'
+                        },
+                        ignoredHeaders,
+                        records: parsedRecords,
+                        allowedStatuses: detectedAllowed
+                    };
+
+                    bar.style.setProperty('display', 'none', 'important');
+                    renderPadronAnalysisUI();
+                    notify(`Archivo "${file.name}" analizado: ${parsedRecords.length} registros leídos.`, 'success');
+                } catch (err) {
+                    bar.style.setProperty('display', 'none', 'important');
+                    console.error(err);
+                    notify('Error al leer el archivo Excel. Verifica que no esté cifrado con contraseña de apertura.', 'danger');
+                }
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function toggleAllowedStatus(statusValue, checked) {
+            if (checked) {
+                analyzedPadronState.allowedStatuses.add(statusValue);
+            } else {
+                analyzedPadronState.allowedStatuses.delete(statusValue);
+            }
+            renderPadronAnalysisUI();
+        }
+
+        function renderPadronAnalysisUI() {
+            const st = analyzedPadronState;
+            document.getElementById('excelFileSummaryTitle').innerHTML =
+                `<i class="bi bi-file-earmark-check-fill text-success me-1"></i>Archivo analizado: <span class="text-primary">${st.fileName}</span>`;
+            document.getElementById('excelSheetBadge').textContent = `Hoja: ${st.sheetName}`;
+
+            const mapHtml = `
+                <span class="badge bg-primary-subtle text-primary border"><i class="bi bi-check-lg me-1"></i>Folio &rarr; "${st.mappedHeaders.folio}"</span>
+                <span class="badge bg-primary-subtle text-primary border"><i class="bi bi-check-lg me-1"></i>Clave/SIAP &rarr; "${st.mappedHeaders.claveId}"</span>
+                <span class="badge bg-primary-subtle text-primary border"><i class="bi bi-check-lg me-1"></i>Nombre &rarr; "${st.mappedHeaders.nombre}"</span>
+                <span class="badge bg-primary-subtle text-primary border"><i class="bi bi-check-lg me-1"></i>Estatus &rarr; "${st.mappedHeaders.estatus}"</span>
+                ${st.ignoredHeaders.length > 0
+                    ? `<span class="badge bg-secondary-subtle text-secondary border"><i class="bi bi-eye-slash me-1"></i>${st.ignoredHeaders.length} col. extra omitidas (${st.ignoredHeaders.slice(0, 4).join(', ')}${st.ignoredHeaders.length > 4 ? '...' : ''})</span>`
+                    : ''}
+            `;
+            document.getElementById('columnMappingBadges').innerHTML = mapHtml;
+
+            const eligibleRecords = st.records.filter(r =>
+                st.allowedStatuses.has(r.estatus) && !r.isDuplicateFolio && r.missingFields.length === 0
+            );
+            const excludedByStatus = st.records.filter(r => !st.allowedStatuses.has(r.estatus)).length;
+            const incidentsCount = st.records.filter(r => r.isDuplicateFolio || r.missingFields.length > 0).length;
+
+            document.getElementById('excelDiagnosticCards').innerHTML = `
+                <div class="col-6 col-md-3">
+                    <div class="bg-white p-2 rounded border text-center">
+                        <div class="small text-muted">Filas leídas</div>
+                        <div class="fw-bold fs-5 text-dark">${st.totalRows}</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="bg-white p-2 rounded border border-success text-center">
+                        <div class="small text-success fw-semibold">Aptos para Agenda</div>
+                        <div class="fw-bold fs-5 text-success">${eligibleRecords.length}</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="bg-white p-2 rounded border text-center">
+                        <div class="small text-muted">Excluidos por Estatus</div>
+                        <div class="fw-bold fs-5 text-secondary">${excludedByStatus}</div>
+                    </div>
+                </div>
+                <div class="col-6 col-md-3">
+                    <div class="bg-white p-2 rounded border ${incidentsCount > 0 ? 'border-danger' : ''} text-center">
+                        <div class="small ${incidentsCount > 0 ? 'text-danger fw-semibold' : 'text-muted'}">Duplicados / Incompletos</div>
+                        <div class="fw-bold fs-5 ${incidentsCount > 0 ? 'text-danger' : 'text-dark'}">${incidentsCount}</div>
+                    </div>
+                </div>
+            `;
+
+            const uniqueStatuses = [...new Set(st.records.map(r => r.estatus))];
+            document.getElementById('dynamicStatusCheckboxes').innerHTML = uniqueStatuses.map((statusVal, i) => {
+                const count = st.records.filter(r => r.estatus === statusVal).length;
+                const checked = st.allowedStatuses.has(statusVal) ? 'checked' : '';
+                const safeId = `st_chk_${i}`;
+                return `
+                    <div class="form-check form-check-inline mb-0">
+                        <input class="form-check-input" type="checkbox" id="${safeId}" ${checked}
+                               onchange="toggleAllowedStatus(${JSON.stringify(statusVal).replace(/"/g, '&quot;')}, this.checked)">
+                        <label class="form-check-label" for="${safeId}">
+                            ${statusVal} <span class="badge bg-light text-dark border">${count}</span>
+                        </label>
+                    </div>
+                `;
+            }).join('');
+
+            const tbody = document.getElementById('padronPreviewBody');
+            tbody.innerHTML = st.records.slice(0, 100).map(r => {
+                const isStatusOk = st.allowedStatuses.has(r.estatus);
+                let diagBadge = '';
+                let rowClass = '';
+
+                if (r.isDuplicateFolio) {
+                    rowClass = 'table-danger';
+                    diagBadge = `<span class="badge bg-danger">Folio duplicado</span>`;
+                } else if (r.missingFields.length > 0) {
+                    rowClass = 'table-warning';
+                    diagBadge = `<span class="badge bg-warning text-dark">Falta: ${r.missingFields.join(', ')}</span>`;
+                } else if (!isStatusOk) {
+                    rowClass = 'table-secondary opacity-75';
+                    diagBadge = `<span class="badge bg-secondary">Omitido por estatus</span>`;
+                } else {
+                    diagBadge = `<span class="badge bg-success-subtle text-success border border-success-subtle"><i class="bi bi-check-circle me-1"></i>Listo para agendar</span>`;
+                }
+
+                return `
+                    <tr class="${rowClass}">
+                        <td class="text-muted">${r.rowNum}</td>
+                        <td class="fw-bold">${r.folio || '<em class="text-danger">Vacío</em>'}</td>
+                        <td class="font-monospace">${r.claveId || '<em class="text-danger">Vacío</em>'}</td>
+                        <td>${r.nombre || '<em class="text-danger">Vacío</em>'}</td>
+                        <td>${r.estatus}</td>
+                        <td>${diagBadge}</td>
+                    </tr>
+                `;
+            }).join('');
+
+            if (st.records.length > 100) {
+                tbody.innerHTML += `<tr><td colspan="6" class="text-center text-muted small py-2">Mostrando las primeras 100 filas de ${st.records.length} registros analizados.</td></tr>`;
+            }
+
+            recalculateCapacityAlert();
+        }
+
+        function recalculateCapacityAlert() {
+            const days = Math.max(1, parseInt(document.getElementById('cfgDays').value) || 1);
+            const startStr = document.getElementById('cfgStart').value || '09:00';
+            const endStr = document.getElementById('cfgEnd').value || '14:00';
+            const dur = parseInt(document.getElementById('cfgDuration').value) || 60;
+
+            const [sh, sm] = startStr.split(':').map(Number);
+            const [eh, em] = endStr.split(':').map(Number);
+            const totalMinutes = Math.max(0, (eh * 60 + em) - (sh * 60 + sm));
+            const slotsPerDayPerPair = Math.floor(totalMinutes / dur);
+            const activePairsCount = pairs.filter(p => p.active).length;
+            const totalCapacity = activePairsCount * slotsPerDayPerPair * days;
+
+            const validCount = analyzedPadronState.records.filter(r =>
+                analyzedPadronState.allowedStatuses.has(r.estatus) && !r.isDuplicateFolio && r.missingFields.length === 0
+            ).length;
+
+            const fits = totalCapacity >= validCount;
+            const alertEl = document.getElementById('scheduleCalcBox');
+            alertEl.className = `alert ${fits ? 'alert-primary' : 'alert-danger'} mt-3 mb-0 small`;
+            alertEl.innerHTML = `
+                <strong>Capacidad de Agenda:</strong> ${activePairsCount} pareja(s) &times; ${slotsPerDayPerPair} bloque(s) de ${dur} min &times; ${days} día(s) = <strong>${totalCapacity} espacios disponibles</strong>.
+                <br>Aspirantes aptos filtrados del Excel: <strong>${validCount}</strong>.
+                ${!fits ? `<span class="fw-bold d-block mt-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>Faltan ${validCount - totalCapacity} espacios: aumenta los días, amplía el horario o agrega otra pareja.</span>` : ''}
+            `;
+        }
+
+        function applyPadronAndGenerateSchedule() {
+            const validRecords = analyzedPadronState.records.filter(r =>
+                analyzedPadronState.allowedStatuses.has(r.estatus) && !r.isDuplicateFolio && r.missingFields.length === 0
+            );
+
+            if (validRecords.length === 0) {
+                notify('No hay registros válidos/aptos para agendar con el filtro de estatus actual.', 'danger');
+                return;
+            }
+
+            const activePairs = pairs.filter(p => p.active);
+            if (activePairs.length === 0) {
+                notify('Debe haber al menos una pareja activa configurada.', 'danger');
+                return;
+            }
+
+            const startDateStr = document.getElementById('cfgStartDate').value || '2026-11-25';
+            const days = Math.max(1, parseInt(document.getElementById('cfgDays').value) || 1);
+            const startStr = document.getElementById('cfgStart').value || '09:00';
+            const endStr = document.getElementById('cfgEnd').value || '14:00';
+            const dur = parseInt(document.getElementById('cfgDuration').value) || 60;
+
+            const [sh, sm] = startStr.split(':').map(Number);
+            const [eh, em] = endStr.split(':').map(Number);
+            const startMin = sh * 60 + sm;
+            const endMin = eh * 60 + em;
+
+            const fmtTime = (mins) => {
+                const h = String(Math.floor(mins / 60)).padStart(2, '0');
+                const m = String(mins % 60).padStart(2, '0');
+                return `${h}:${m}`;
+            };
+
+            const addDays = (dateIso, offset) => {
+                const [y, m, d] = dateIso.split('-').map(Number);
+                const dt = new Date(y, m - 1, d + offset);
+                return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+            };
+
+            const generatedSlots = [];
+            for (let d = 0; d < days; d++) {
+                const currentDate = addDays(startDateStr, d);
+                for (let t = startMin; t + dur <= endMin; t += dur) {
+                    const hIni = fmtTime(t);
+                    const hFin = fmtTime(t + dur);
+                    for (const pair of activePairs) {
+                        generatedSlots.push({
+                            date: currentDate,
+                            horaInicio: hIni,
+                            horario: `${hIni} - ${hFin}`,
+                            pairId: pair.id
+                        });
+                    }
+                }
+            }
+
+            const assignCount = Math.min(validRecords.length, generatedSlots.length);
+            const newCandidates = [];
+
+            for (let i = 0; i < assignCount; i++) {
+                const rec = validRecords[i];
+                const slot = generatedSlots[i];
+                const isSiap = /^siap/i.test(rec.claveId) || /^\d+$/.test(rec.claveId);
+
+                newCandidates.push({
+                    id: i + 1,
+                    date: slot.date,
+                    folio: rec.folio,
+                    claveId: rec.claveId,
+                    tipoClave: isSiap ? 'SIAP' : 'Clave de Elector',
+                    nombre: rec.nombre,
+                    estatusPadron: rec.estatus,
+                    horario: slot.horario,
+                    horaInicio: slot.horaInicio,
+                    pairId: slot.pairId,
+                    status: 'pendiente',
+                    arrivalTime: null,
+                    eval1: { downloaded: false, uploaded: false, score: null, fileName: null, uploadTime: null },
+                    eval2: { downloaded: false, uploaded: false, score: null, fileName: null, uploadTime: null }
+                });
+            }
+
+            modalSchedule.hide();
+            ajaxRequest(() => {
+                candidates = newCandidates;
+                syncDateFilterOptions();
+                renderAdminView();
+                if (assignCount < validRecords.length) {
+                    notify(`Se agendaron ${assignCount} de ${validRecords.length} aspirantes (capacidad máxima alcanzada).`, 'warning');
+                }
+            }, `Agenda generada con ${assignCount} aspirantes importados desde "${analyzedPadronState.fileName}".`);
+        }
+
+        function downloadSamplePadronExcel() {
+            if (typeof XLSX === 'undefined') return;
+            const sampleData = [
+                ['INSTITUTO DE EVALUACIÓN Y CONTROL - PADRÓN GENERAL DE ASPIRANTES 2026'],
+                [''],
+                ['Unidad Administrativa', 'Folio de la o el aspirante', 'Clave de elector o SIAP', 'Nombre', 'Teléfono', 'Estatus de la o el aspirante', 'Observaciones'],
+                ['Delegación Centro', 'ASP-2026-0301', 'PRMN92041527H400', 'Juan Pérez Mendoza', '993-120-4411', 'Acreditado / Pasa a entrevista', 'Expediente completo'],
+                ['Subdelegación Norte', 'ASP-2026-0302', 'SIAP-8841209', 'María Fernanda López', '993-218-9902', 'Acreditado / Pasa a entrevista', 'Personal interno'],
+                ['Delegación Centro', 'ASP-2026-0303', 'LUGM89071227M300', 'Luis Gerardo Morales', '937-102-8871', 'No acreditado (Examen técnico)', 'No pasa a etapa de entrevista'],
+                ['Subdelegación Sur', 'ASP-2026-0304', 'DZCR90110827H102', 'Roberto Carlos Díaz', '993-451-0023', 'Acreditado / Pasa a entrevista', 'Validado'],
+                ['Oficinas Centrales', 'ASP-2026-0305', 'SIAP-9023411', 'Valeria Gómez Castro', '993-310-7788', 'Acreditado / Pasa a entrevista', 'Validado'],
+                ['Delegación Chontalpa', 'ASP-2026-0306', 'RMSA95021927H801', 'Alejandro Ramírez Silva', '937-115-2290', 'Cancelado por aspirante', 'Renunció al proceso'],
+                ['Subdelegación Ríos', 'ASP-2026-0307', 'ORTD91082427M501', 'Diana Patricia Ortiz', '934-108-6640', 'Acreditado / Pasa a entrevista', 'Validado']
+            ];
+            const ws = XLSX.utils.aoa_to_sheet(sampleData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Padron_General');
+            XLSX.writeFile(wb, 'Ejemplo_Padron_Institucional.xlsx');
+        }
+
+        /**
+         * CONTINGENCIA / REASIGNACIÓN POR PAREJA COMPLETA
+         */
+        function openContingencyModal(preselectedCandidateId = null) {
+            if (!modalContingency) modalContingency = new bootstrap.Modal(document.getElementById('contingencyModal'));
+
+            const activeDate = document.getElementById('adminDateFilter').value;
+            const sel = document.getElementById('contingencyCandidateSelect');
+            const activeCands = candidates.filter(c => c.date === activeDate && c.status !== 'concluido');
+
+            sel.innerHTML = activeCands.map(c => {
+                const p = getPair(c.pairId);
+                return `<option value="${c.id}">${c.folio} - ${c.nombre} (${c.horario} | Actual: ${p.name})</option>`;
+            }).join('');
+
+            if (preselectedCandidateId && activeCands.some(c => c.id === preselectedCandidateId)) {
+                sel.value = preselectedCandidateId;
+            }
+
+            renderContingencyLogs();
+            loadAvailablePairsForCandidate();
+            modalContingency.show();
+        }
+
+        function loadAvailablePairsForCandidate() {
+            const candId = parseInt(document.getElementById('contingencyCandidateSelect').value);
+            const cand = candidates.find(c => c.id === candId);
+            const box = document.getElementById('availablePairsBox');
+            const btnConfirm = document.getElementById('btnConfirmReassign');
+
+            if (!cand) {
+                box.innerHTML = `<span class="text-muted small">No hay candidatos pendientes seleccionados.</span>`;
+                btnConfirm.disabled = true;
+                return;
+            }
+
+            const busyPairIds = new Set(
+                candidates
+                    .filter(other => other.date === cand.date && other.horaInicio === cand.horaInicio && other.id !== cand.id)
+                    .map(other => other.pairId)
+            );
+
+            const availablePairs = pairs.filter(p => p.active && p.id !== cand.pairId && !busyPairIds.has(p.id));
+
+            if (availablePairs.length === 0) {
+                box.innerHTML = `<div class="text-danger small fw-semibold"><i class="bi bi-x-circle me-1"></i>Todas las parejas activas están ocupadas en el bloque ${cand.horario}. Crea una nueva pareja o cambia el horario.</div>`;
+                btnConfirm.disabled = true;
+                return;
+            }
+
+            btnConfirm.disabled = false;
+            box.innerHTML = availablePairs.map((p, idx) => {
+                const e1 = getInterviewer(p.e1Id);
+                const e2 = getInterviewer(p.e2Id);
+                return `
+                    <div class="form-check ${idx > 0 ? 'mt-2 pt-2 border-top' : ''}">
+                        <input class="form-check-input" type="radio" name="targetPairRadio" id="radio_${p.id}" value="${p.id}" ${idx === 0 ? 'checked' : ''}>
+                        <label class="form-check-label small" for="radio_${p.id}">
+                            <strong class="text-dark">${p.name}</strong> <span class="badge bg-success-subtle text-success">Disponible en ${cand.horario}</span>
+                            <div class="text-muted">E1: ${e1.name} &bull; E2: ${e2.name}</div>
+                        </label>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function confirmPairReassignment() {
+            const candId = parseInt(document.getElementById('contingencyCandidateSelect').value);
+            const newPairId = document.querySelector('input[name="targetPairRadio"]:checked')?.value;
+            const reason = document.getElementById('contingencyReasonInput').value.trim() || 'Indisponibilidad de pareja';
+            const cand = candidates.find(c => c.id === candId);
+
+            if (!cand || !newPairId) return;
+
+            const oldPair = getPair(cand.pairId);
+            const newPair = getPair(newPairId);
+            modalContingency.hide();
+
+            ajaxRequest(() => {
+                cand.pairId = newPairId;
+                contingencyLogs.unshift({
+                    time: new Date().toTimeString().slice(0, 5),
+                    folio: cand.folio,
+                    from: oldPair.name,
+                    to: newPair.name,
+                    reason
+                });
+                renderAdminView();
+            }, `Candidato ${cand.folio} reasignado a ${newPair.name} por contingencia.`, 'warning');
+        }
+
+        function renderContingencyLogs() {
+            const box = document.getElementById('contingencyLogBox');
+            if (!box) return;
+            if (contingencyLogs.length === 0) {
+                box.style.display = 'none';
+                return;
+            }
+            box.style.display = 'block';
+            box.innerHTML = `<strong>Bitácora de cambios de pareja:</strong>` + contingencyLogs.slice(0, 3).map(l =>
+                `<div class="mt-1">&bull; [${l.time}] <strong>${l.folio}</strong>: ${l.from} &rarr; ${l.to} (${l.reason})</div>`
+            ).join('');
+        }
+
+        /**
+         * =====================================================================
+         * 2. LÓGICA ENCARGADO DE GUÍA (RECEPCIÓN)
+         * =====================================================================
+         */
+        function renderGuiaView() {
+            const search = document.getElementById('guiaSearchInput').value.toLowerCase();
+            const slot = document.getElementById('guiaSlotFilter').value;
+            const activeDate = document.getElementById('adminDateFilter')?.value || candidates[0]?.date || '2026-11-25';
+
+            const slotSel = document.getElementById('guiaSlotFilter');
+            const dayCands = candidates.filter(c => c.date === activeDate);
+            const uniqueSlots = [...new Set(dayCands.map(c => c.horaInicio))].sort();
+            slotSel.innerHTML = `<option value="all">Todos los bloques (${activeDate})</option>` +
+                uniqueSlots.map(s => `<option value="${s}" ${slot === s ? 'selected' : ''}>Bloque ${s} hrs</option>`).join('');
+
+            const list = dayCands.filter(c => {
+                const matchText = c.folio.toLowerCase().includes(search) ||
+                                  c.nombre.toLowerCase().includes(search) ||
+                                  c.claveId.toLowerCase().includes(search);
+                const matchSlot = slot === 'all' || c.horaInicio === slot;
+                return matchText && matchSlot;
+            });
+
+            const grid = document.getElementById('guiaCardsGrid');
+            if (list.length === 0) {
+                grid.innerHTML = `<div class="col-12"><div class="alert alert-light border text-center py-4">No se encontraron candidatos con ese filtro.</div></div>`;
+                return;
+            }
+
+            grid.innerHTML = list.map(c => {
+                const pair = getPair(c.pairId);
+                const e1 = getInterviewer(pair.e1Id);
+                const e2 = getInterviewer(pair.e2Id);
+
+                let actionButton = '';
+                let accentClass = '';
+
+                if (c.status === 'pendiente') {
+                    actionButton = `
+                        <button class="btn btn-primary fw-semibold w-100 py-2" onclick="updateCandidateArrival(${c.id}, 'en_espera')">
+                            <i class="bi bi-person-check-fill me-1"></i> Registrar Llegada
+                        </button>`;
+                } else if (c.status === 'en_espera') {
+                    accentClass = 'border-start border-4 border-warning';
+                    actionButton = `
+                        <button class="btn btn-warning text-dark fw-semibold w-100 py-2" onclick="updateCandidateArrival(${c.id}, 'en_entrevista')">
+                            <i class="bi bi-door-open-fill me-1"></i> Pasar a Sala (${pair.name})
+                        </button>`;
+                } else if (c.status === 'en_entrevista') {
+                    accentClass = 'border-start border-4 border-primary';
+                    actionButton = `
+                        <button class="btn btn-outline-primary fw-semibold w-100 py-2" disabled>
+                            <i class="bi bi-mic-fill me-1"></i> En Entrevista (${pair.name})
+                        </button>`;
+                } else {
+                    accentClass = 'border-start border-4 border-success';
+                    actionButton = `
+                        <button class="btn btn-success fw-semibold w-100 py-2" disabled>
+                            <i class="bi bi-check-circle-fill me-1"></i> Entrevista Concluida
+                        </button>`;
+                }
+
+                return `
+                    <div class="col-md-6 col-xl-4">
+                        <div class="card-sice guide-card p-3 h-100 d-flex flex-column justify-content-between ${accentClass}">
+                            <div>
+                                <div class="d-flex justify-content-between align-items-center mb-2">
+                                    <span class="badge bg-dark fs-6">${c.folio}</span>
+                                    ${getStatusBadge(c.status, c.arrivalTime)}
+                                </div>
+                                <h5 class="fw-bold mb-1">${c.nombre}</h5>
+                                <div class="mb-2">
+                                    <span class="badge bg-light text-dark border font-monospace">
+                                        <i class="bi bi-person-vcard text-primary me-1"></i>${c.tipoClave}: ${c.claveId}
+                                    </span>
+                                    <span class="badge bg-success-subtle text-success border border-success-subtle ms-1">
+                                        Acreditado
+                                    </span>
+                                </div>
+                                <div class="text-primary fw-semibold small mb-3">
+                                    <i class="bi bi-clock-fill me-1"></i>Cita: ${c.horario} hrs
+                                </div>
+                                <div class="p-2 px-3 rounded-3 bg-light border small mb-3">
+                                    <div class="fw-bold text-dark"><i class="bi bi-geo-alt-fill text-danger me-1"></i>Dirigir a: ${pair.name}</div>
+                                    <div class="text-muted mt-1">&bull; ${e1.name}</div>
+                                    <div class="text-muted">&bull; ${e2.name}</div>
+                                </div>
+                            </div>
+                            <div>${actionButton}</div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function updateCandidateArrival(candId, newStatus) {
+            const cand = candidates.find(c => c.id === candId);
+            if (!cand) return;
+            const nowStr = new Date().toTimeString().slice(0, 5);
+
+            ajaxRequest(() => {
+                cand.status = newStatus;
+                if (newStatus === 'en_espera') cand.arrivalTime = nowStr;
+                renderGuiaView();
+            }, newStatus === 'en_espera'
+                ? `Llegada registrada para ${cand.folio} (${cand.nombre}).`
+                : `${cand.nombre} ingresó a ${getPair(cand.pairId).name}.`
+            );
+        }
+
+        /**
+         * =====================================================================
+         * 3. LÓGICA ENTREVISTADOR (DESCARGA Y SUBIDA POR FOLIO)
+         * =====================================================================
+         */
+        function renderInterviewerView() {
+            const sel = document.getElementById('activeInterviewerSelect');
+            const prevUser = sel.value;
+
+            const activeUsers = interviewers.filter(i => i.active);
+            sel.innerHTML = activeUsers.map(i => {
+                const pair = pairs.find(p => p.active && (p.e1Id === i.id || p.e2Id === i.id));
+                const roleLabel = pair ? `${pair.name} (${pair.e1Id === i.id ? 'E1' : 'E2'})` : 'Sin pareja activa';
+                return `<option value="${i.id}">${i.name} — ${roleLabel}</option>`;
+            }).join('');
+
+            if (prevUser && activeUsers.some(i => i.id === prevUser)) {
+                sel.value = prevUser;
+            }
+
+            const currentInt = getInterviewer(sel.value);
+            const myPair = pairs.find(p => p.active && (p.e1Id === currentInt.id || p.e2Id === currentInt.id));
+            const rolePos = myPair ? (myPair.e1Id === currentInt.id ? 'Entrevistador 1' : 'Entrevistador 2') : 'Sin asignación';
+            const evalProp = myPair && myPair.e1Id === currentInt.id ? 'eval1' : 'eval2';
+            const roleSuffix = evalProp === 'eval1' ? 'E1' : 'E2';
+
+            document.getElementById('intHeaderName').textContent = currentInt.name;
+            document.getElementById('intHeaderMeta').textContent = `${currentInt.role} • ${myPair ? myPair.name : 'Sin pareja'} (${rolePos})`;
+
+            const grid = document.getElementById('interviewerCandidatesGrid');
+            if (!myPair) {
+                grid.innerHTML = `<div class="col-12"><div class="alert alert-warning">Este entrevistador no forma parte de ninguna pareja activa actualmente.</div></div>`;
+                return;
+            }
+
+            const myCands = candidates.filter(c => c.pairId === myPair.id);
+            if (myCands.length === 0) {
+                grid.innerHTML = `<div class="col-12"><div class="alert alert-light border text-center py-4">No hay candidatos programados para ${myPair.name}.</div></div>`;
+                return;
+            }
+
+            grid.innerHTML = myCands.map(c => {
+                const myEval = c[evalProp];
+                const cleanName = c.nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '');
+                const generatedFileName = `${c.folio}_${cleanName}_${roleSuffix}.xlsx`;
+
+                return `
+                    <div class="col-lg-6">
+                        <div class="card-sice p-4 h-100">
+                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                                <div>
+                                    <span class="badge bg-dark me-1">${c.folio}</span>
+                                    <span class="badge bg-light text-dark border">${c.date} &bull; ${c.horario}</span>
+                                </div>
+                                ${getStatusBadge(c.status, c.arrivalTime)}
+                            </div>
+
+                            <h5 class="fw-bold mb-1">${c.nombre}</h5>
+                            <div class="small text-muted mb-3">
+                                <span class="font-monospace">${c.tipoClave}: ${c.claveId}</span> &bull; <span class="text-success fw-medium">${c.estatusPadron}</span>
+                            </div>
+
+                            <!-- Paso 1: Descargar copia individual -->
+                            <div class="eval-step ${myEval.downloaded ? 'done' : ''} mb-3">
+                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                    <div>
+                                        <div class="fw-bold small text-dark">1. Descargar Copia Protegida (${roleSuffix})</div>
+                                        <div class="text-muted" style="font-size: 0.78rem;">Archivo: <code>${generatedFileName}</code></div>
+                                    </div>
+                                    <button class="btn btn-sm ${myEval.downloaded ? 'btn-outline-success' : 'btn-primary'} fw-semibold"
+                                            onclick="handleDownloadExcel(${c.id}, '${evalProp}', '${generatedFileName}')">
+                                        <i class="bi bi-file-earmark-arrow-down-fill me-1"></i>${myEval.downloaded ? 'Volver a descargar' : 'Descargar .xlsx'}
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- Paso 2: Subir archivo contestado -->
+                            <div class="eval-step ${myEval.uploaded ? 'done' : ''}">
+                                <div class="fw-bold small text-dark mb-1">2. Subir Evaluación Contestada</div>
+                                ${myEval.uploaded ? `
+                                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-2">
+                                        <div class="small text-success fw-semibold">
+                                            <i class="bi bi-check-circle-fill me-1"></i>Subido (${myEval.uploadTime} hrs) &bull; Calificación: <span class="badge bg-success">${myEval.score} / 100</span>
+                                        </div>
+                                        <button class="btn btn-xs btn-outline-secondary" onclick="handleUploadExcel(${c.id}, '${evalProp}', '${generatedFileName}')">
+                                            Reemplazar
+                                        </button>
+                                    </div>
+                                ` : `
+                                    <div class="input-group input-group-sm mt-2">
+                                        <input type="file" class="form-control" accept=".xlsx,.xls" id="fileInput_${c.id}_${evalProp}">
+                                        <button class="btn btn-success fw-semibold" onclick="handleUploadExcel(${c.id}, '${evalProp}', '${generatedFileName}')">
+                                            <i class="bi bi-cloud-arrow-up-fill me-1"></i>Subir Excel
+                                        </button>
+                                    </div>
+                                    <small class="text-muted d-block mt-1" style="font-size: 0.74rem;">Puedes pulsar "Subir Excel" directo para simular la lectura de <code>Hoja1!G28</code>.</small>
+                                `}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        function handleDownloadExcel(candId, evalProp, filename) {
+            const cand = candidates.find(c => c.id === candId);
+            if (!cand) return;
+
+            if (typeof XLSX !== 'undefined') {
+                const rows = [
+                    ['FORMATO DE EVALUACIÓN DE ENTREVISTA (COPIA INDIVIDUAL PROTEGIDA)'],
+                    ['Folio del Aspirante:', cand.folio],
+                    ['Nombre del Aspirante:', cand.nombre],
+                    ['Clave de Elector / SIAP:', cand.claveId],
+                    ['Horario Asignado:', `${cand.date} ${cand.horario}`],
+                    ['Evaluador:', evalProp === 'eval1' ? 'Entrevistador 1' : 'Entrevistador 2'],
+                    [''],
+                    ['Criterio', 'Puntaje Máximo', 'Calificación Obtenida'],
+                    ['1. Dominio técnico y experiencia', 40, ''],
+                    ['2. Resolución de casos prácticos', 30, ''],
+                    ['3. Competencias institucionales y ética', 30, ''],
+                    ['CALIFICACIÓN FINAL (Celda G28 en plantilla)', 100, 92.5]
+                ];
+                const ws = XLSX.utils.aoa_to_sheet(rows);
+                const wb = XLSX.utils.book_new();
+                XLSX.utils.book_append_sheet(wb, ws, 'Evaluacion');
+                XLSX.writeFile(wb, filename);
+            } else {
+                downloadSimulatedBlob(filename, `PLANTILLA PROTEGIDA SICE\nFolio: ${cand.folio}\nCandidato: ${cand.nombre}\nArchivo: ${filename}`);
+            }
+
+            ajaxRequest(() => {
+                cand[evalProp].downloaded = true;
+                if (cand.status === 'en_espera') cand.status = 'en_entrevista';
+                renderInterviewerView();
+            }, `Copia "${filename}" generada y descargada.`, 'primary');
+        }
+
+        function handleUploadExcel(candId, evalProp, defaultFilename) {
+            const cand = candidates.find(c => c.id === candId);
+            if (!cand) return;
+
+            const fileInput = document.getElementById(`fileInput_${candId}_${evalProp}`);
+            const uploadedName = (fileInput && fileInput.files && fileInput.files[0])
+                ? fileInput.files[0].name
+                : defaultFilename;
+            const randomScore = (85 + Math.random() * 14).toFixed(1);
+            const nowStr = new Date().toTimeString().slice(0, 5);
+
+            ajaxRequest(() => {
+                cand[evalProp].downloaded = true;
+                cand[evalProp].uploaded = true;
+                cand[evalProp].score = randomScore;
+                cand[evalProp].fileName = uploadedName;
+                cand[evalProp].uploadTime = nowStr;
+
+                if (cand.eval1.uploaded && cand.eval2.uploaded) {
+                    cand.status = 'concluido';
+                } else if (cand.status === 'pendiente' || cand.status === 'en_espera') {
+                    cand.status = 'en_entrevista';
+                }
+
+                renderInterviewerView();
+            }, `Evaluación "${uploadedName}" procesada (Calificación extraída: ${randomScore}).`);
+        }
+
+        // Inicialización
+        document.addEventListener('DOMContentLoaded', () => {
+            initDefaultPadronAnalysis();
+            renderAdminView();
+        });
+    </script>
+</body>
+</html>
