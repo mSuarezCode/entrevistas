@@ -980,16 +980,27 @@
                             </button>
                         </td>
                         <td class="text-end">
-                            <button class="btn btn-xs btn-outline-primary py-0 px-2" onclick="editPair('${p.id}')" title="Editar pareja">
-                                <i class="bi bi-pencil"></i>
-                            </button>
-                        </td>
-                    </tr>
-                `;
-            }).join('');
-        }
-        function editPair(pairId) {
-            const pair = pairs.find(p => p.id === pairId);
+                        <button class="btn btn-xs btn-outline-primary py-0 px-2" onclick="editPair('${p.id}')" title="Editar pareja">
+                            <i class="bi bi-pencil"></i>
+                        </button>
+                    </td>
+                </tr>
+            `;
+        }).join('');
+    }
+
+    function editInterviewer(id) {
+        const person = interviewers.find(i => i.id === id);
+        if (!person) return;
+        document.getElementById('editIntId').value = person.id;
+        document.getElementById('intNameInput').value = person.name;
+        document.getElementById('intRoleInput').value = person.role;
+        document.getElementById('intUserInput').value = person.user;
+        document.getElementById('intActiveInput').value = person.active ? 'true' : 'false';
+    }
+
+    function editPair(pairId) {
+        const pair = pairs.find(p => p.id === pairId);
             if (!pair) return;
 
             document.getElementById('editPairId').value = pair.id;
