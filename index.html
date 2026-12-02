@@ -110,14 +110,6 @@
             vertical-align: middle !important;
         }
 
-        .score-pill {
-            font-weight: 700;
-            font-size: 0.9rem;
-            padding: 0.3rem 0.65rem;
-            border-radius: 8px;
-            display: inline-block;
-        }
-
         /* Indicador AJAX flotante */
         #ajaxSpinnerBar {
             position: fixed;
@@ -195,7 +187,7 @@
             <div class="d-flex flex-column flex-xl-row justify-content-between align-items-xl-center gap-3 mb-4">
                 <div>
                     <h4 class="fw-bold mb-1" style="color: var(--slate-900);">Panel de Control y Seguimiento de Entrevistas</h4>
-                    <p class="text-muted small mb-0">Administración de parejas evaluadoras, programación rígida y monitoreo en tiempo real de archivos Excel.</p>
+                    <p class="text-muted small mb-0">Administración de parejas evaluadoras, programación por periodos y monitoreo en tiempo real de archivos Excel.</p>
                 </div>
 
                 <div class="d-flex flex-wrap gap-2">
@@ -534,31 +526,36 @@
                         </div>
                     </div>
 
-                    <!-- Parámetros de generación de bloques -->
-                    <div class="row g-3">
-                        <div class="col-md-3">
-                            <label class="form-label small fw-semibold">Fecha de Inicio</label>
-                            <input type="date" id="cfgStartDate" class="form-control form-control-sm" value="2026-11-25" onchange="recalculateCapacityAlert()">
+                    <!-- Parámetros de generación de bloques (Múltiples fechas / periodos) -->
+                    <div class="card-sice p-3 mb-2 bg-white border">
+                        <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
+                            <span class="small fw-bold text-primary">
+                                <i class="bi bi-calendar-range-fill me-1"></i>Periodos de Atención (Una o varias fechas de inicio con sus días de trabajo)
+                            </span>
+                            <button type="button" class="btn btn-outline-primary btn-xs py-1 px-2 fw-semibold" style="font-size: 0.78rem;" onclick="addSchedulePeriodRow()">
+                                <i class="bi bi-plus-circle me-1"></i>Agregar otra fecha / periodo
+                            </button>
                         </div>
-                        <div class="col-md-2">
-                            <label class="form-label small fw-semibold">Días de Atención</label>
-                            <input type="number" id="cfgDays" class="form-control form-control-sm" value="2" min="1" max="15" onchange="recalculateCapacityAlert()">
-                        </div>
-                        <div class="col-md-2">
-                            <label class="form-label small fw-semibold">Hora Inicio</label>
-                            <input type="time" id="cfgStart" class="form-control form-control-sm" value="09:00" onchange="recalculateCapacityAlert()">
-                        </div>
-                        <div class="col-md-2">
-                            <label class="form-label small fw-semibold">Hora Fin</label>
-                            <input type="time" id="cfgEnd" class="form-control form-control-sm" value="14:00" onchange="recalculateCapacityAlert()">
-                        </div>
-                        <div class="col-md-3">
-                            <label class="form-label small fw-semibold">Duración Entrevista</label>
-                            <select id="cfgDuration" class="form-select form-select-sm" onchange="recalculateCapacityAlert()">
-                                <option value="30">30 minutos</option>
-                                <option value="45">45 minutos</option>
-                                <option value="60" selected>60 minutos</option>
-                            </select>
+
+                        <div id="schedulePeriodsList" class="d-flex flex-column gap-2 mb-3"></div>
+
+                        <div class="row g-3 pt-2 border-top">
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Hora Inicio (Jornada)</label>
+                                <input type="time" id="cfgStart" class="form-control form-control-sm" value="09:00" onchange="recalculateCapacityAlert()">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Hora Fin (Jornada)</label>
+                                <input type="time" id="cfgEnd" class="form-control form-control-sm" value="14:00" onchange="recalculateCapacityAlert()">
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label small fw-semibold">Duración Entrevista</label>
+                                <select id="cfgDuration" class="form-select form-select-sm" onchange="recalculateCapacityAlert()">
+                                    <option value="30">30 minutos</option>
+                                    <option value="45">45 minutos</option>
+                                    <option value="60" selected>60 minutos</option>
+                                </select>
+                            </div>
                         </div>
                     </div>
 
@@ -818,6 +815,11 @@
 
         let pendingProtectedDownload = null;
 
+        // Lista dinámica de periodos de fechas de inicio + días de trabajo
+        let schedulePeriods = [
+            { id: 1, startDate: '2026-11-25', days: 2 }
+        ];
+
         let interviewers = JSON.parse(JSON.stringify(initialInterviewers));
         let pairs = JSON.parse(JSON.stringify(initialPairs));
         let candidates = JSON.parse(JSON.stringify(initialCandidates));
@@ -932,6 +934,7 @@
                 interviewers = JSON.parse(JSON.stringify(initialInterviewers));
                 pairs = JSON.parse(JSON.stringify(initialPairs));
                 candidates = JSON.parse(JSON.stringify(initialCandidates));
+                schedulePeriods = [{ id: 1, startDate: '2026-11-25', days: 2 }];
                 contingencyLogs = [];
                 initDefaultPadronAnalysis();
                 syncDateFilterOptions();
@@ -1038,7 +1041,6 @@
             const editingPairId = document.getElementById('editPairId')?.value || '';
             const editingPair = editingPairId ? pairs.find(p => p.id === editingPairId) : null;
 
-            // Mapa de asignación actual de cada entrevistador en parejas activas
             const assignmentMap = new Map();
             pairs.filter(p => p.active).forEach(p => {
                 assignmentMap.set(p.e1Id, `${p.name} (E1)`);
@@ -1074,7 +1076,6 @@
                 `;
             }).join('');
 
-            // Entrevistadores disponibles (incluye los de la pareja en edición para permitir editar/intercambiar)
             const occupiedByOtherPairs = new Set();
             pairs.filter(p => p.active && p.id !== editingPairId).forEach(p => {
                 occupiedByOtherPairs.add(p.e1Id);
@@ -1118,27 +1119,27 @@
                             </button>
                         </td>
                         <td class="text-end">
-                        <button class="btn btn-xs btn-outline-primary py-0 px-2" onclick="editPair('${p.id}')" title="Editar pareja">
-                            <i class="bi bi-pencil"></i>
-                        </button>
-                    </td>
-                </tr>
-            `;
-        }).join('');
-    }
+                            <button class="btn btn-xs btn-outline-primary py-0 px-2" onclick="editPair('${p.id}')" title="Editar pareja">
+                                <i class="bi bi-pencil"></i>
+                            </button>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
 
-    function editInterviewer(id) {
-        const person = interviewers.find(i => i.id === id);
-        if (!person) return;
-        document.getElementById('editIntId').value = person.id;
-        document.getElementById('intNameInput').value = person.name;
-        document.getElementById('intRoleInput').value = person.role;
-        document.getElementById('intUserInput').value = person.user;
-        document.getElementById('intActiveInput').value = person.active ? 'true' : 'false';
-    }
+        function editInterviewer(id) {
+            const person = interviewers.find(i => i.id === id);
+            if (!person) return;
+            document.getElementById('editIntId').value = person.id;
+            document.getElementById('intNameInput').value = person.name;
+            document.getElementById('intRoleInput').value = person.role;
+            document.getElementById('intUserInput').value = person.user;
+            document.getElementById('intActiveInput').value = person.active ? 'true' : 'false';
+        }
 
-    function editPair(pairId) {
-        const pair = pairs.find(p => p.id === pairId);
+        function editPair(pairId) {
+            const pair = pairs.find(p => p.id === pairId);
             if (!pair) return;
 
             document.getElementById('editPairId').value = pair.id;
@@ -1246,35 +1247,6 @@
                 renderTeamModalTables();
                 renderAdminView();
             }, id ? 'Entrevistador actualizado.' : 'Nuevo entrevistador registrado.');
-        }
-
-        function createPairForm() {
-            const name = document.getElementById('pairNameInput').value.trim();
-            const e1Id = document.getElementById('pairE1Select').value;
-            const e2Id = document.getElementById('pairE2Select').value;
-
-            if (!name || !e1Id || !e2Id) {
-                notify('Ingresa nombre de la pareja/sala y selecciona ambos entrevistadores.', 'danger');
-                return;
-            }
-            if (e1Id === e2Id) {
-                notify('Entrevistador 1 y Entrevistador 2 deben ser personas distintas.', 'danger');
-                return;
-            }
-
-            ajaxRequest(() => {
-                pairs.push({
-                    id: 'PAR-' + String.fromCharCode(65 + pairs.length),
-                    name,
-                    e1Id,
-                    e2Id,
-                    active: true
-                });
-                document.getElementById('pairNameInput').value = '';
-                renderTeamModalTables();
-                syncPairDropdowns();
-                renderAdminView();
-            }, `Pareja "${name}" conformada y disponible para asignación.`);
         }
 
         function togglePairActive(pairId) {
@@ -1558,8 +1530,101 @@
         function openScheduleModal() {
             if (!modalSchedule) modalSchedule = new bootstrap.Modal(document.getElementById('scheduleModal'));
             if (analyzedPadronState.records.length === 0) initDefaultPadronAnalysis();
+            renderSchedulePeriodsList();
             renderPadronAnalysisUI();
             modalSchedule.show();
+        }
+
+        function addSchedulePeriodRow() {
+            const last = schedulePeriods[schedulePeriods.length - 1];
+            let nextDate = '2026-11-28';
+            if (last && last.startDate) {
+                const [y, m, d] = last.startDate.split('-').map(Number);
+                const dt = new Date(y, m - 1, d + (parseInt(last.days) || 1) + 1);
+                nextDate = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+            }
+            schedulePeriods.push({
+                id: Date.now(),
+                startDate: nextDate,
+                days: 1
+            });
+            renderSchedulePeriodsList();
+            recalculateCapacityAlert();
+        }
+
+        function removeSchedulePeriodRow(id) {
+            if (schedulePeriods.length <= 1) return;
+            schedulePeriods = schedulePeriods.filter(p => p.id !== id);
+            renderSchedulePeriodsList();
+            recalculateCapacityAlert();
+        }
+
+        function updateSchedulePeriod(id, field, value) {
+            const target = schedulePeriods.find(p => p.id === id);
+            if (!target) return;
+            target[field] = field === 'days' ? Math.max(1, parseInt(value) || 1) : value;
+            renderSchedulePeriodsList();
+            recalculateCapacityAlert();
+        }
+
+        function expandPeriodsToUniqueDates() {
+            const addDays = (dateIso, offset) => {
+                const [y, m, d] = dateIso.split('-').map(Number);
+                const dt = new Date(y, m - 1, d + offset);
+                return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+            };
+
+            const dateSet = new Set();
+            for (const p of schedulePeriods) {
+                if (!p.startDate) continue;
+                const count = Math.max(1, parseInt(p.days) || 1);
+                for (let i = 0; i < count; i++) {
+                    dateSet.add(addDays(p.startDate, i));
+                }
+            }
+            return [...dateSet].sort();
+        }
+
+        function renderSchedulePeriodsList() {
+            const container = document.getElementById('schedulePeriodsList');
+            if (!container) return;
+
+            const addDays = (dateIso, offset) => {
+                const [y, m, d] = dateIso.split('-').map(Number);
+                const dt = new Date(y, m - 1, d + offset);
+                return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+            };
+
+            container.innerHTML = schedulePeriods.map((p, idx) => {
+                const endDate = p.startDate ? addDays(p.startDate, (parseInt(p.days) || 1) - 1) : '-';
+                const rangeLabel = p.days > 1 ? `Del ${p.startDate} al ${endDate}` : `Solo el ${p.startDate}`;
+
+                return `
+                    <div class="row g-2 align-items-center bg-light p-2 rounded border">
+                        <div class="col-12 col-md-2">
+                            <span class="badge bg-dark">Periodo ${idx + 1}</span>
+                        </div>
+                        <div class="col-6 col-md-4">
+                            <label class="form-label small fw-semibold mb-0" style="font-size:0.74rem;">Fecha de Inicio</label>
+                            <input type="date" class="form-control form-control-sm" value="${p.startDate}"
+                                   onchange="updateSchedulePeriod(${p.id}, 'startDate', this.value)">
+                        </div>
+                        <div class="col-6 col-md-3">
+                            <label class="form-label small fw-semibold mb-0" style="font-size:0.74rem;">Días de Trabajo</label>
+                            <input type="number" class="form-control form-control-sm" value="${p.days}" min="1" max="30"
+                                   onchange="updateSchedulePeriod(${p.id}, 'days', this.value)">
+                        </div>
+                        <div class="col-10 col-md-2 small text-muted" style="font-size:0.75rem;">
+                            <i class="bi bi-calendar-check text-success me-1"></i>${rangeLabel}
+                        </div>
+                        <div class="col-2 col-md-1 text-end">
+                            ${schedulePeriods.length > 1
+                                ? `<button type="button" class="btn btn-outline-danger btn-sm py-0 px-2" onclick="removeSchedulePeriodRow(${p.id})" title="Quitar periodo"><i class="bi bi-trash"></i></button>`
+                                : ''}
+                        </div>
+                    </div>
+                `;
+            }).join('');
         }
 
         function analyzeUploadedPadron(inputEl) {
@@ -1791,7 +1856,8 @@
         }
 
         function recalculateCapacityAlert() {
-            const days = Math.max(1, parseInt(document.getElementById('cfgDays').value) || 1);
+            const uniqueDates = expandPeriodsToUniqueDates();
+            const totalDays = uniqueDates.length;
             const startStr = document.getElementById('cfgStart').value || '09:00';
             const endStr = document.getElementById('cfgEnd').value || '14:00';
             const dur = parseInt(document.getElementById('cfgDuration').value) || 60;
@@ -1801,7 +1867,7 @@
             const totalMinutes = Math.max(0, (eh * 60 + em) - (sh * 60 + sm));
             const slotsPerDayPerPair = Math.floor(totalMinutes / dur);
             const activePairsCount = pairs.filter(p => p.active).length;
-            const totalCapacity = activePairsCount * slotsPerDayPerPair * days;
+            const totalCapacity = activePairsCount * slotsPerDayPerPair * totalDays;
 
             const validCount = analyzedPadronState.records.filter(r =>
                 analyzedPadronState.allowedStatuses.has(r.estatus) && !r.isDuplicateFolio && r.missingFields.length === 0
@@ -1811,9 +1877,10 @@
             const alertEl = document.getElementById('scheduleCalcBox');
             alertEl.className = `alert ${fits ? 'alert-primary' : 'alert-danger'} mt-3 mb-0 small`;
             alertEl.innerHTML = `
-                <strong>Capacidad de Agenda:</strong> ${activePairsCount} pareja(s) &times; ${slotsPerDayPerPair} bloque(s) de ${dur} min &times; ${days} día(s) = <strong>${totalCapacity} espacios disponibles</strong>.
+                <strong>Capacidad de Agenda:</strong> ${activePairsCount} pareja(s) &times; ${slotsPerDayPerPair} bloque(s) de ${dur} min &times; <strong>${totalDays} día(s) efectivo(s)</strong> en ${schedulePeriods.length} periodo(s) = <strong>${totalCapacity} espacios disponibles</strong>.
+                <br>Fechas programadas: <span class="font-monospace">${uniqueDates.join(', ')}</span>
                 <br>Aspirantes aptos filtrados del Excel: <strong>${validCount}</strong>.
-                ${!fits ? `<span class="fw-bold d-block mt-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>Faltan ${validCount - totalCapacity} espacios: aumenta los días, amplía el horario o agrega otra pareja.</span>` : ''}
+                ${!fits ? `<span class="fw-bold d-block mt-1"><i class="bi bi-exclamation-triangle-fill me-1"></i>Faltan ${validCount - totalCapacity} espacios: agrega otra fecha/periodo, amplía el horario o suma otra pareja.</span>` : ''}
             `;
         }
 
@@ -1833,8 +1900,12 @@
                 return;
             }
 
-            const startDateStr = document.getElementById('cfgStartDate').value || '2026-11-25';
-            const days = Math.max(1, parseInt(document.getElementById('cfgDays').value) || 1);
+            const uniqueDates = expandPeriodsToUniqueDates();
+            if (uniqueDates.length === 0) {
+                notify('Configura al menos una fecha de inicio válida.', 'danger');
+                return;
+            }
+
             const startStr = document.getElementById('cfgStart').value || '09:00';
             const endStr = document.getElementById('cfgEnd').value || '14:00';
             const dur = parseInt(document.getElementById('cfgDuration').value) || 60;
@@ -1850,15 +1921,8 @@
                 return `${h}:${m}`;
             };
 
-            const addDays = (dateIso, offset) => {
-                const [y, m, d] = dateIso.split('-').map(Number);
-                const dt = new Date(y, m - 1, d + offset);
-                return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-            };
-
             const generatedSlots = [];
-            for (let d = 0; d < days; d++) {
-                const currentDate = addDays(startDateStr, d);
+            for (const currentDate of uniqueDates) {
                 for (let t = startMin; t + dur <= endMin; t += dur) {
                     const hIni = fmtTime(t);
                     const hFin = fmtTime(t + dur);
@@ -2257,7 +2321,6 @@
             const cand = candidates.find(c => c.id === candId);
             if (!cand) return;
 
-            // Si el administrador subió una plantilla real y configuró contraseña, la solicita antes de clonar
             if (uploadedTemplateState.buffer && uploadedTemplateState.password) {
                 pendingProtectedDownload = { candId, evalProp, filename };
                 if (!modalTemplatePwd) modalTemplatePwd = new bootstrap.Modal(document.getElementById('templatePasswordModal'));
@@ -2386,7 +2449,6 @@
                 );
             };
 
-            // Si el usuario seleccionó un .xlsx real (ej. TAB_JDE02_02-037_E1.xlsx), lee sus celdas reales
             if (fileObj && typeof XLSX !== 'undefined') {
                 const reader = new FileReader();
                 reader.onload = function(e) {
@@ -2427,7 +2489,6 @@
                 return;
             }
 
-            // Simulación rápida si no se eligió archivo físico
             const simSE = cand.figura !== 'CAE' ? (3.5 + Math.random() * 1.4).toFixed(3) : null;
             const simCAE = cand.figura !== 'SE' ? (3.5 + Math.random() * 1.4).toFixed(3) : null;
             finalizeEvaluation(defaultFilename, simSE, simCAE, cand.figura, cand.folio, false);
