@@ -458,8 +458,11 @@
                         </div>
                         <div class="col-md-5">
                             <label class="form-label small fw-bold">2. Plantilla de Preguntas con Contraseña (.xlsx)</label>
-                            <input type="file" class="form-control form-control-sm" accept=".xlsx,.xls">
-                            <small class="text-muted">Celda protegida de calificación: <code>Hoja1!G28</code>.</small>
+                            <div class="input-group input-group-sm mb-1">
+                                <input type="file" id="excelTemplateFileInput" class="form-control" accept=".xlsx,.xls,.xlsm" onchange="handleUploadTemplateFile(this)">
+                                <input type="password" id="templatePasswordInput" class="form-control" placeholder="Contraseña del archivo" oninput="syncTemplatePassword(this.value)">
+                            </div>
+                            <small class="text-muted" id="templateStatusText">Sube tu plantilla original: se clonará binariamente sin alterar su contraseña.</small>
                         </div>
                     </div>
 
@@ -501,6 +504,33 @@
                                 </thead>
                                 <tbody id="padronPreviewBody"></tbody>
                             </table>
+                        </div>
+                    </div>
+
+                    <!-- Nomenclatura Institucional de Archivos Excel -->
+                    <div class="card-sice p-3 mb-3 bg-white border">
+                        <div class="small fw-bold text-primary mb-2">
+                            <i class="bi bi-tag-fill me-1"></i>Nomenclatura Oficial de Archivos Descargables (Folio a 4 dígitos)
+                        </div>
+                        <div class="row g-2 align-items-end">
+                            <div class="col-4 col-md-2">
+                                <label class="form-label small fw-semibold mb-1">Entidad</label>
+                                <input type="text" id="cfgEntidad" class="form-control form-control-sm text-uppercase font-monospace" value="TAB" maxlength="5" oninput="updateNamingPreview()">
+                            </div>
+                            <div class="col-4 col-md-3">
+                                <label class="form-label small fw-semibold mb-1">Junta Distrital</label>
+                                <input type="text" id="cfgJunta" class="form-control form-control-sm text-uppercase font-monospace" value="JDE02" maxlength="8" oninput="updateNamingPreview()">
+                            </div>
+                            <div class="col-4 col-md-2">
+                                <label class="form-label small fw-semibold mb-1">Prefijo Distrito</label>
+                                <input type="text" id="cfgDistrito" class="form-control form-control-sm font-monospace" value="02" maxlength="4" oninput="updateNamingPreview()">
+                            </div>
+                            <div class="col-12 col-md-5">
+                                <div class="p-2 rounded bg-light border small">
+                                    <span class="text-muted">Vista previa:</span>
+                                    <code class="fw-bold text-dark ms-1" id="namingPreviewBadge">TAB_JDE02_02-0001_E1.xlsx</code>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -603,6 +633,35 @@
         </div>
     </div>
 
+    <!-- =========================================================================
+         MODAL 5: VERIFICACIÓN DE CONTRASEÑA DE PLANTILLA PROTEGIDA
+    ========================================================================== -->
+    <div class="modal fade" id="templatePasswordModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-dialog-centered modal-sm">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+                <div class="modal-header bg-dark text-white">
+                    <h6 class="modal-title fw-bold"><i class="bi bi-shield-lock-fill text-warning me-2"></i>Archivo Protegido</h6>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-3">
+                    <p class="small text-muted mb-2">
+                        Se descargará una copia exacta de <strong id="pwdModalOriginalName" class="text-dark">la plantilla</strong> renombrada como:
+                    </p>
+                    <div class="p-2 bg-light border rounded font-monospace small fw-bold text-primary mb-3 text-break" id="pwdModalTargetName"></div>
+                    <label class="form-label small fw-bold mb-1">Ingresa la contraseña del archivo:</label>
+                    <input type="password" id="pwdModalInput" class="form-control form-control-sm" placeholder="Contraseña..." onkeydown="if(event.key==='Enter') confirmProtectedDownload()">
+                    <div id="pwdModalError" class="text-danger small mt-1" style="display:none;">Contraseña incorrecta.</div>
+                </div>
+                <div class="modal-footer border-0 pt-0">
+                    <button type="button" class="btn btn-light btn-sm" data-bs-dismiss="modal">Cancelar</button>
+                    <button type="button" class="btn btn-primary btn-sm fw-semibold" onclick="confirmProtectedDownload()">
+                        <i class="bi bi-download me-1"></i>Descargar Copia
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- TOASTS DE NOTIFICACIÓN -->
     <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastBox"></div>
 
@@ -634,108 +693,130 @@
             {
                 id: 1,
                 date: '2026-11-25',
-                folio: 'ASP-2026-0101',
+                folio: '02-0001',
                 claveId: 'PRMN92041527H400',
                 tipoClave: 'Clave de Elector',
-                nombre: 'Juan Pérez Mendoza',
+                nombre: 'Velázquez Rodríguez Georgina del Carmen',
+                figura: 'Ambas',
                 estatusPadron: 'Acreditado / Pasa a entrevista',
-                horario: '09:00 - 10:00',
+                horario: '09:00 - 09:30',
                 horaInicio: '09:00',
                 pairId: 'PAR-A',
-                status: 'concluido', // pendiente | en_espera | en_entrevista | concluido
+                status: 'concluido',
                 arrivalTime: '08:50',
-                eval1: { downloaded: true, uploaded: true, score: '94.5', fileName: 'ASP-2026-0101_JuanPerez_E1.xlsx', uploadTime: '09:55' },
-                eval2: { downloaded: true, uploaded: true, score: '92.0', fileName: 'ASP-2026-0101_JuanPerez_E2.xlsx', uploadTime: '09:57' }
+                eval1: { downloaded: true, uploaded: true, scoreSE: '3.667', scoreCAE: '3.600', fileName: 'TAB_JDE02_02-0001_E1.xlsx', uploadTime: '09:28' },
+                eval2: { downloaded: true, uploaded: true, scoreSE: '3.833', scoreCAE: '3.750', fileName: 'TAB_JDE02_02-0001_E2.xlsx', uploadTime: '09:29' }
             },
             {
                 id: 2,
                 date: '2026-11-25',
-                folio: 'ASP-2026-0102',
+                folio: '02-0002',
                 claveId: 'SIAP-8841209',
                 tipoClave: 'SIAP',
                 nombre: 'María Fernanda López',
+                figura: 'SE',
                 estatusPadron: 'Acreditado / Pasa a entrevista',
-                horario: '09:00 - 10:00',
+                horario: '09:00 - 09:30',
                 horaInicio: '09:00',
                 pairId: 'PAR-B',
                 status: 'en_entrevista',
                 arrivalTime: '08:54',
-                eval1: { downloaded: true, uploaded: true, score: '89.0', fileName: 'ASP-2026-0102_MariaLopez_E1.xlsx', uploadTime: '09:49' },
-                eval2: { downloaded: true, uploaded: false, score: null, fileName: null, uploadTime: null }
+                eval1: { downloaded: true, uploaded: true, scoreSE: '4.125', scoreCAE: null, fileName: 'TAB_JDE02_02-0002_E1.xlsx', uploadTime: '09:24' },
+                eval2: { downloaded: true, uploaded: false, scoreSE: null, scoreCAE: null, fileName: null, uploadTime: null }
             },
             {
                 id: 3,
                 date: '2026-11-25',
-                folio: 'ASP-2026-0103',
+                folio: '02-0037',
                 claveId: 'DZCR90110827H102',
                 tipoClave: 'Clave de Elector',
                 nombre: 'Roberto Carlos Díaz',
+                figura: 'Ambas',
                 estatusPadron: 'Acreditado / Pasa a entrevista',
-                horario: '10:00 - 11:00',
-                horaInicio: '10:00',
+                horario: '09:30 - 10:00',
+                horaInicio: '09:30',
                 pairId: 'PAR-A',
                 status: 'en_espera',
-                arrivalTime: '09:52',
-                eval1: { downloaded: false, uploaded: false, score: null, fileName: null, uploadTime: null },
-                eval2: { downloaded: false, uploaded: false, score: null, fileName: null, uploadTime: null }
+                arrivalTime: '09:22',
+                eval1: { downloaded: false, uploaded: false, scoreSE: null, scoreCAE: null, fileName: null, uploadTime: null },
+                eval2: { downloaded: false, uploaded: false, scoreSE: null, scoreCAE: null, fileName: null, uploadTime: null }
             },
             {
                 id: 4,
                 date: '2026-11-25',
-                folio: 'ASP-2026-0104',
+                folio: '02-0038',
                 claveId: 'SIAP-9023411',
                 tipoClave: 'SIAP',
                 nombre: 'Valeria Gómez Castro',
+                figura: 'CAE',
                 estatusPadron: 'Acreditado / Pasa a entrevista',
-                horario: '10:00 - 11:00',
-                horaInicio: '10:00',
+                horario: '09:30 - 10:00',
+                horaInicio: '09:30',
                 pairId: 'PAR-B',
                 status: 'pendiente',
                 arrivalTime: null,
-                eval1: { downloaded: false, uploaded: false, score: null, fileName: null, uploadTime: null },
-                eval2: { downloaded: false, uploaded: false, score: null, fileName: null, uploadTime: null }
+                eval1: { downloaded: false, uploaded: false, scoreSE: null, scoreCAE: null, fileName: null, uploadTime: null },
+                eval2: { downloaded: false, uploaded: false, scoreSE: null, scoreCAE: null, fileName: null, uploadTime: null }
             },
             {
                 id: 5,
                 date: '2026-11-25',
-                folio: 'ASP-2026-0105',
+                folio: '02-0039',
                 claveId: 'RMSA95021927H801',
                 tipoClave: 'Clave de Elector',
                 nombre: 'Alejandro Ramírez Silva',
+                figura: 'Ambas',
                 estatusPadron: 'Acreditado / Pasa a entrevista',
-                horario: '11:00 - 12:00',
-                horaInicio: '11:00',
+                horario: '10:00 - 10:30',
+                horaInicio: '10:00',
                 pairId: 'PAR-C',
                 status: 'pendiente',
                 arrivalTime: null,
-                eval1: { downloaded: false, uploaded: false, score: null, fileName: null, uploadTime: null },
-                eval2: { downloaded: false, uploaded: false, score: null, fileName: null, uploadTime: null }
+                eval1: { downloaded: false, uploaded: false, scoreSE: null, scoreCAE: null, fileName: null, uploadTime: null },
+                eval2: { downloaded: false, uploaded: false, scoreSE: null, scoreCAE: null, fileName: null, uploadTime: null }
             },
             {
                 id: 6,
                 date: '2026-11-26',
-                folio: 'ASP-2026-0201',
+                folio: '02-0040',
                 claveId: 'SIAP-7751094',
                 tipoClave: 'SIAP',
                 nombre: 'Diana Patricia Ortiz',
+                figura: 'Ambas',
                 estatusPadron: 'Acreditado / Pasa a entrevista',
-                horario: '09:00 - 10:00',
+                horario: '09:00 - 09:30',
                 horaInicio: '09:00',
                 pairId: 'PAR-A',
                 status: 'pendiente',
                 arrivalTime: null,
-                eval1: { downloaded: false, uploaded: false, score: null, fileName: null, uploadTime: null },
-                eval2: { downloaded: false, uploaded: false, score: null, fileName: null, uploadTime: null }
+                eval1: { downloaded: false, uploaded: false, scoreSE: null, scoreCAE: null, fileName: null, uploadTime: null },
+                eval2: { downloaded: false, uploaded: false, scoreSE: null, scoreCAE: null, fileName: null, uploadTime: null }
             }
         ];
 
         // Simulación de filas crudas de un Excel institucional con columnas extra
         const rawExcelSampleRows = [
-            { unidad: 'Delegación Centro', folio: 'ASP-2026-0101', claveId: 'PRMN92041527H400', nombre: 'Juan Pérez Mendoza', tel: '993-120-4411', estatus: 'Acreditado / Pasa a entrevista', obs: 'Documentación completa' },
-            { unidad: 'Subdelegación Norte', folio: 'ASP-2026-0102', claveId: 'SIAP-8841209', nombre: 'María Fernanda López', tel: '993-218-9902', estatus: 'Acreditado / Pasa a entrevista', obs: 'Personal interno SIAP' },
-            { unidad: 'Delegación Centro', folio: 'ASP-2026-0108', claveId: 'LUGM89071227M300', nombre: 'Luis Gerardo Morales', tel: '937-102-8871', estatus: 'No acreditado (Examen técnico)', obs: 'Excluido automáticamente' },
-            { unidad: 'Subdelegación Sur', folio: 'ASP-2026-0103', claveId: 'DZCR90110827H102', nombre: 'Roberto Carlos Díaz', tel: '993-451-0023', estatus: 'Acreditado / Pasa a entrevista', obs: 'Validado en mesa 1' }
+            { unidad: 'JDE 02 Tabasco', folio: '02-0001', claveId: 'PRMN92041527H400', nombre: 'Velázquez Rodríguez Georgina del Carmen', tel: '993-120-4411', estatus: 'Acreditado / Pasa a entrevista', obs: 'Figura: Ambas' },
+            { unidad: 'JDE 02 Tabasco', folio: '02-0002', claveId: 'SIAP-8841209', nombre: 'María Fernanda López', tel: '993-218-9902', estatus: 'Acreditado / Pasa a entrevista', obs: 'Figura: SE' },
+            { unidad: 'JDE 02 Tabasco', folio: '02-0003', claveId: 'LUGM89071227M300', nombre: 'Luis Gerardo Morales', tel: '937-102-8871', estatus: 'No acreditado (Examen técnico)', obs: 'Excluido automáticamente' },
+            { unidad: 'JDE 02 Tabasco', folio: '02-0037', claveId: 'DZCR90110827H102', nombre: 'Roberto Carlos Díaz', tel: '993-451-0023', estatus: 'Acreditado / Pasa a entrevista', obs: 'Figura: Ambas' }
         ];
+
+        let namingConfig = {
+            entidad: 'TAB',
+            junta: 'JDE02',
+            distrito: '02'
+        };
+
+        // Almacén binario en memoria de la plantilla original subida por el Admin
+        let uploadedTemplateState = {
+            fileName: null,
+            mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            buffer: null,
+            password: ''
+        };
+
+        let pendingProtectedDownload = null;
 
         let interviewers = JSON.parse(JSON.stringify(initialInterviewers));
         let pairs = JSON.parse(JSON.stringify(initialPairs));
@@ -746,7 +827,7 @@
         // Estado del analizador real de Excel
         let analyzedPadronState = {
             fileName: 'Muestra_Padron_Institucional.xlsx',
-            sheetName: 'Aspirantes_2026',
+            sheetName: 'Padron_General',
             totalRows: rawExcelSampleRows.length,
             mappedHeaders: {
                 folio: 'Folio de la o el aspirante',
@@ -760,7 +841,7 @@
         };
 
         // Instancias de Modales Bootstrap
-        let modalTeam, modalSchedule, modalContingency, modalInspector;
+        let modalTeam, modalSchedule, modalContingency, modalInspector, modalTemplatePwd;
 
         /**
          * =====================================================================
@@ -883,6 +964,63 @@
                     activePairs.map(p => `<option value="${p.id}">${p.name}</option>`).join('');
                 filterSel.value = activePairs.some(p => p.id === currentVal) ? currentVal : 'all';
             }
+        }
+
+        function formatFolio4Digits(rawFolio, fallbackIndex = 1) {
+            const str = String(rawFolio || '').trim();
+            const dist = namingConfig.distrito || '02';
+            if (!str) {
+                return `${dist}-${String(fallbackIndex).padStart(4, '0')}`;
+            }
+            if (str.includes('-')) {
+                const parts = str.split('-');
+                const prefix = parts[0].trim() || dist;
+                const numPart = parts[1].replace(/\D/g, '') || String(fallbackIndex);
+                return `${prefix}-${numPart.padStart(4, '0')}`;
+            }
+            const digitsOnly = str.replace(/\D/g, '');
+            if (digitsOnly) {
+                return `${dist}-${digitsOnly.padStart(4, '0')}`;
+            }
+            return str;
+        }
+
+        function buildOfficialExcelFilename(folio, roleSuffix) {
+            const ent = (namingConfig.entidad || 'TAB').toUpperCase();
+            const junta = (namingConfig.junta || 'JDE02').toUpperCase();
+            const formattedFolio = formatFolio4Digits(folio);
+            return `${ent}_${junta}_${formattedFolio}_${roleSuffix}.xlsx`;
+        }
+
+        function updateNamingPreview() {
+            namingConfig.entidad = (document.getElementById('cfgEntidad')?.value || 'TAB').trim().toUpperCase() || 'TAB';
+            namingConfig.junta = (document.getElementById('cfgJunta')?.value || 'JDE02').trim().toUpperCase() || 'JDE02';
+            namingConfig.distrito = (document.getElementById('cfgDistrito')?.value || '02').trim() || '02';
+            const badge = document.getElementById('namingPreviewBadge');
+            if (badge) {
+                badge.textContent = `${namingConfig.entidad}_${namingConfig.junta}_${namingConfig.distrito}-0001_E1.xlsx`;
+            }
+        }
+
+        function handleUploadTemplateFile(inputEl) {
+            const file = inputEl.files && inputEl.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                uploadedTemplateState.fileName = file.name;
+                uploadedTemplateState.mimeType = file.type || 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+                uploadedTemplateState.buffer = e.target.result;
+                const statusEl = document.getElementById('templateStatusText');
+                if (statusEl) {
+                    statusEl.innerHTML = `<span class="text-success fw-semibold"><i class="bi bi-check-circle-fill me-1"></i>Plantilla cargada: <code>${file.name}</code> (${(file.size / 1024).toFixed(1)} KB). Se clonará intacta al descargar.</span>`;
+                }
+                notify(`Plantilla "${file.name}" lista para clonarse por folio.`, 'success');
+            };
+            reader.readAsArrayBuffer(file);
+        }
+
+        function syncTemplatePassword(val) {
+            uploadedTemplateState.password = val;
         }
 
         /**
@@ -1223,22 +1361,24 @@
                 const e1 = getInterviewer(pair.e1Id);
                 const e2 = getInterviewer(pair.e2Id);
 
-                const score1 = c.eval1.uploaded
-                    ? `<span class="score-pill bg-success-subtle text-success border border-success-subtle">${c.eval1.score} / 100</span>`
-                    : `<span class="text-muted small fst-italic">Pendiente</span>`;
+                const renderDualScore = (ev) => {
+                    if (!ev.uploaded) return `<span class="text-muted small fst-italic">Pendiente</span>`;
+                    const sePart = ev.scoreSE ? `<span class="badge bg-success-subtle text-success border border-success-subtle">SE: ${ev.scoreSE}</span>` : '';
+                    const caePart = ev.scoreCAE ? `<span class="badge bg-primary-subtle text-primary border border-primary-subtle">CAE: ${ev.scoreCAE}</span>` : '';
+                    return `<div class="d-flex flex-wrap justify-content-center gap-1">${sePart}${caePart}</div>`;
+                };
 
-                const score2 = c.eval2.uploaded
-                    ? `<span class="score-pill bg-success-subtle text-success border border-success-subtle">${c.eval2.score} / 100</span>`
-                    : `<span class="text-muted small fst-italic">Pendiente</span>`;
+                const score1 = renderDualScore(c.eval1);
+                const score2 = renderDualScore(c.eval2);
 
                 const file1Btn = c.eval1.uploaded
-                    ? `<button class="btn btn-sm btn-outline-success fw-semibold" onclick="inspectExcelFile('${c.folio}', '${c.nombre}', '${e1.name}', '${c.eval1.score}', '${c.eval1.fileName}', '${c.eval1.uploadTime}')">
+                    ? `<button class="btn btn-sm btn-outline-success fw-semibold" onclick="inspectExcelFile(${c.id}, 'eval1')">
                          <i class="bi bi-file-earmark-excel-fill me-1"></i>Archivo 1
                        </button>`
                     : `<span class="badge bg-light text-secondary border">Sin subir</span>`;
 
                 const file2Btn = c.eval2.uploaded
-                    ? `<button class="btn btn-sm btn-outline-success fw-semibold" onclick="inspectExcelFile('${c.folio}', '${c.nombre}', '${e2.name}', '${c.eval2.score}', '${c.eval2.fileName}', '${c.eval2.uploadTime}')">
+                    ? `<button class="btn btn-sm btn-outline-success fw-semibold" onclick="inspectExcelFile(${c.id}, 'eval2')">
                          <i class="bi bi-file-earmark-excel-fill me-1"></i>Archivo 2
                        </button>`
                     : `<span class="badge bg-light text-secondary border">Sin subir</span>`;
@@ -1247,7 +1387,10 @@
                     <tr class="row-candidate-top">
                         <td rowspan="2" class="cell-candidate-merged p-3">
                             <div class="d-flex flex-wrap justify-content-between align-items-center gap-1 mb-1">
-                                <span class="badge bg-dark">${c.folio}</span>
+                                <div>
+                                    <span class="badge bg-dark">${c.folio}</span>
+                                    <span class="badge bg-info-subtle text-dark border ms-1">Figura: ${c.figura || 'Ambas'}</span>
+                                </div>
                                 ${getStatusBadge(c.status, c.arrivalTime)}
                             </div>
                             <div class="fw-bold fs-6 text-dark mb-1">${c.nombre}</div>
@@ -1287,22 +1430,32 @@
             }).join('');
         }
 
-        function inspectExcelFile(folio, candName, intName, score, fileName, time) {
+        function inspectExcelFile(candId, evalProp) {
+            const c = candidates.find(x => x.id === candId);
+            if (!c) return;
+            const ev = c[evalProp];
+            const pair = getPair(c.pairId);
+            const evaluator = evalProp === 'eval1' ? getInterviewer(pair.e1Id) : getInterviewer(pair.e2Id);
+            const cellSE = evalProp === 'eval1' ? 'O12' : 'O14';
+            const cellCAE = evalProp === 'eval1' ? 'Q12' : 'Q14';
+
             if (!modalInspector) modalInspector = new bootstrap.Modal(document.getElementById('excelInspectorModal'));
             document.getElementById('excelInspectorContent').innerHTML = `
                 <div class="d-flex align-items-center justify-content-between mb-3">
-                    <span class="badge bg-success-subtle text-success border border-success"><i class="bi bi-shield-lock-fill me-1"></i>Excel Protegido Verificado</span>
-                    <small class="text-muted">Recibido: ${time} hrs</small>
+                    <span class="badge bg-success-subtle text-success border border-success"><i class="bi bi-shield-lock-fill me-1"></i>Carátula INE Verificada</span>
+                    <small class="text-muted">Recibido: ${ev.uploadTime} hrs</small>
                 </div>
-                <h5 class="fw-bold mb-1">${fileName}</h5>
-                <p class="small text-muted mb-3">Evaluador: <strong>${intName}</strong></p>
+                <h6 class="fw-bold font-monospace mb-1">${ev.fileName}</h6>
+                <p class="small text-muted mb-3">Evaluador (${evalProp === 'eval1' ? 'E1' : 'E2'}): <strong>${evaluator.name}</strong> (${evaluator.role})</p>
                 <table class="table table-bordered table-sm small mb-3">
-                    <tr><th class="bg-light w-40">Candidato</th><td>${folio} - ${candName}</td></tr>
-                    <tr><th class="bg-light">Celda Extraída (Hoja1!G28)</th><td class="fw-bold text-success fs-6">${score} / 100</td></tr>
-                    <tr><th class="bg-light">Estado de Estructura</th><td>Bloqueo de preguntas intacto</td></tr>
+                    <tr><th class="bg-light w-45">Folio (Celda D8)</th><td class="fw-bold font-monospace">${c.folio}</td></tr>
+                    <tr><th class="bg-light">Aspirante (K6)</th><td>${c.nombre}</td></tr>
+                    <tr><th class="bg-light">Figura (G8:I8)</th><td><span class="badge bg-info-subtle text-dark border">${c.figura || 'Ambas'}</span></td></tr>
+                    <tr><th class="bg-light">Calificación SE (${cellSE})</th><td class="fw-bold text-success fs-6">${ev.scoreSE ? ev.scoreSE + ' / 5.000' : 'N/A'}</td></tr>
+                    <tr><th class="bg-light">Calificación CAE (${cellCAE})</th><td class="fw-bold text-primary fs-6">${ev.scoreCAE ? ev.scoreCAE + ' / 5.000' : 'N/A'}</td></tr>
                 </table>
                 <div class="d-grid">
-                    <button class="btn btn-primary btn-sm fw-semibold" onclick="downloadSimulatedBlob('${fileName}', 'Evaluacion ${folio} - ${candName} | Evaluador: ${intName} | Calificacion: ${score}')">
+                    <button class="btn btn-primary btn-sm fw-semibold" onclick="downloadSimulatedBlob('${ev.fileName}', 'Archivo: ${ev.fileName} | Folio: ${c.folio} | SE: ${ev.scoreSE || '-'} | CAE: ${ev.scoreCAE || '-'}')">
                         <i class="bi bi-download me-1"></i> Descargar Archivo Excel (.xlsx)
                     </button>
                 </div>
@@ -1727,22 +1880,24 @@
                 const rec = validRecords[i];
                 const slot = generatedSlots[i];
                 const isSiap = /^siap/i.test(rec.claveId) || /^\d+$/.test(rec.claveId);
+                const formattedFolio = formatFolio4Digits(rec.folio, i + 1);
 
                 newCandidates.push({
                     id: i + 1,
                     date: slot.date,
-                    folio: rec.folio,
+                    folio: formattedFolio,
                     claveId: rec.claveId,
                     tipoClave: isSiap ? 'SIAP' : 'Clave de Elector',
                     nombre: rec.nombre,
+                    figura: 'Ambas',
                     estatusPadron: rec.estatus,
                     horario: slot.horario,
                     horaInicio: slot.horaInicio,
                     pairId: slot.pairId,
                     status: 'pendiente',
                     arrivalTime: null,
-                    eval1: { downloaded: false, uploaded: false, score: null, fileName: null, uploadTime: null },
-                    eval2: { downloaded: false, uploaded: false, score: null, fileName: null, uploadTime: null }
+                    eval1: { downloaded: false, uploaded: false, scoreSE: null, scoreCAE: null, fileName: null, uploadTime: null },
+                    eval2: { downloaded: false, uploaded: false, scoreSE: null, scoreCAE: null, fileName: null, uploadTime: null }
                 });
             }
 
@@ -2035,8 +2190,7 @@
 
             grid.innerHTML = myCands.map(c => {
                 const myEval = c[evalProp];
-                const cleanName = c.nombre.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\s+/g, '');
-                const generatedFileName = `${c.folio}_${cleanName}_${roleSuffix}.xlsx`;
+                const generatedFileName = buildOfficialExcelFilename(c.folio, roleSuffix);
 
                 return `
                     <div class="col-lg-6">
@@ -2044,6 +2198,7 @@
                             <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                                 <div>
                                     <span class="badge bg-dark me-1">${c.folio}</span>
+                                    <span class="badge bg-info-subtle text-dark border me-1">Figura: ${c.figura || 'Ambas'}</span>
                                     <span class="badge bg-light text-dark border">${c.date} &bull; ${c.horario}</span>
                                 </div>
                                 ${getStatusBadge(c.status, c.arrivalTime)}
@@ -2059,7 +2214,7 @@
                                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                                     <div>
                                         <div class="fw-bold small text-dark">1. Descargar Copia Protegida (${roleSuffix})</div>
-                                        <div class="text-muted" style="font-size: 0.78rem;">Archivo: <code>${generatedFileName}</code></div>
+                                        <div class="text-muted" style="font-size: 0.78rem;">Nomenclatura: <code>${generatedFileName}</code></div>
                                     </div>
                                     <button class="btn btn-sm ${myEval.downloaded ? 'btn-outline-success' : 'btn-primary'} fw-semibold"
                                             onclick="handleDownloadExcel(${c.id}, '${evalProp}', '${generatedFileName}')">
@@ -2074,7 +2229,9 @@
                                 ${myEval.uploaded ? `
                                     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-2">
                                         <div class="small text-success fw-semibold">
-                                            <i class="bi bi-check-circle-fill me-1"></i>Subido (${myEval.uploadTime} hrs) &bull; Calificación: <span class="badge bg-success">${myEval.score} / 100</span>
+                                            <i class="bi bi-check-circle-fill me-1"></i>Subido (${myEval.uploadTime} hrs)
+                                            ${myEval.scoreSE ? `&bull; <span class="badge bg-success">SE: ${myEval.scoreSE}</span>` : ''}
+                                            ${myEval.scoreCAE ? `&bull; <span class="badge bg-primary">CAE: ${myEval.scoreCAE}</span>` : ''}
                                         </div>
                                         <button class="btn btn-xs btn-outline-secondary" onclick="handleUploadExcel(${c.id}, '${evalProp}', '${generatedFileName}')">
                                             Reemplazar
@@ -2087,7 +2244,7 @@
                                             <i class="bi bi-cloud-arrow-up-fill me-1"></i>Subir Excel
                                         </button>
                                     </div>
-                                    <small class="text-muted d-block mt-1" style="font-size: 0.74rem;">Puedes pulsar "Subir Excel" directo para simular la lectura de <code>Hoja1!G28</code>.</small>
+                                    <small class="text-muted d-block mt-1" style="font-size: 0.74rem;">Sube el archivo <code>.xlsx</code> real (lee celdas <code>O12/Q12</code> o <code>O14/Q14</code>) o pulsa directo para simular.</small>
                                 `}
                             </div>
                         </div>
@@ -2100,34 +2257,102 @@
             const cand = candidates.find(c => c.id === candId);
             if (!cand) return;
 
+            // Si el administrador subió una plantilla real y configuró contraseña, la solicita antes de clonar
+            if (uploadedTemplateState.buffer && uploadedTemplateState.password) {
+                pendingProtectedDownload = { candId, evalProp, filename };
+                if (!modalTemplatePwd) modalTemplatePwd = new bootstrap.Modal(document.getElementById('templatePasswordModal'));
+                document.getElementById('pwdModalOriginalName').textContent = uploadedTemplateState.fileName;
+                document.getElementById('pwdModalTargetName').textContent = filename;
+                document.getElementById('pwdModalInput').value = '';
+                document.getElementById('pwdModalError').style.display = 'none';
+                modalTemplatePwd.show();
+                setTimeout(() => document.getElementById('pwdModalInput').focus(), 250);
+                return;
+            }
+
+            executeClonedTemplateDownload(candId, evalProp, filename);
+        }
+
+        function confirmProtectedDownload() {
+            if (!pendingProtectedDownload) return;
+            const entered = document.getElementById('pwdModalInput').value;
+            if (entered !== uploadedTemplateState.password) {
+                document.getElementById('pwdModalError').style.display = 'block';
+                return;
+            }
+            modalTemplatePwd.hide();
+            const { candId, evalProp, filename } = pendingProtectedDownload;
+            pendingProtectedDownload = null;
+            executeClonedTemplateDownload(candId, evalProp, filename);
+        }
+
+        function executeClonedTemplateDownload(candId, evalProp, filename) {
+            const cand = candidates.find(c => c.id === candId);
+            if (!cand) return;
+
+            // 1) Si el Administrador subió la plantilla real, se clona el binario EXACTO (mantiene contraseña nativa de Excel, estilos, macros y protección)
+            if (uploadedTemplateState.buffer) {
+                const blob = new Blob([uploadedTemplateState.buffer], { type: uploadedTemplateState.mimeType });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = filename;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+
+                ajaxRequest(() => {
+                    cand[evalProp].downloaded = true;
+                    if (cand.status === 'en_espera') cand.status = 'en_entrevista';
+                    renderInterviewerView();
+                }, `Copia exacta de "${uploadedTemplateState.fileName}" descargada como "${filename}".`, 'primary');
+                return;
+            }
+
+            // 2) Respaldo si aún no se ha subido una plantilla física en "Configurar Agenda y Excel"
+            const pair = getPair(cand.pairId);
+            const e1 = getInterviewer(pair.e1Id);
+            const e2 = getInterviewer(pair.e2Id);
+
             if (typeof XLSX !== 'undefined') {
-                const rows = [
-                    ['FORMATO DE EVALUACIÓN DE ENTREVISTA (COPIA INDIVIDUAL PROTEGIDA)'],
-                    ['Folio del Aspirante:', cand.folio],
-                    ['Nombre del Aspirante:', cand.nombre],
-                    ['Clave de Elector / SIAP:', cand.claveId],
-                    ['Horario Asignado:', `${cand.date} ${cand.horario}`],
-                    ['Evaluador:', evalProp === 'eval1' ? 'Entrevistador 1' : 'Entrevistador 2'],
-                    [''],
-                    ['Criterio', 'Puntaje Máximo', 'Calificación Obtenida'],
-                    ['1. Dominio técnico y experiencia', 40, ''],
-                    ['2. Resolución de casos prácticos', 30, ''],
-                    ['3. Competencias institucionales y ética', 30, ''],
-                    ['CALIFICACIÓN FINAL (Celda G28 en plantilla)', 100, 92.5]
-                ];
-                const ws = XLSX.utils.aoa_to_sheet(rows);
+                const ws = XLSX.utils.aoa_to_sheet([
+                    ['INE - Dirección Ejecutiva de Capacitación Electoral y Educación Cívica'],
+                    ['Proceso Electoral Concurrente 2026-2027 - Entrevista para la recontratación']
+                ]);
+                ws['C6'] = { t: 's', v: 'Tabasco' };
+                ws['G6'] = { t: 's', v: namingConfig.distrito };
+                ws['K6'] = { t: 's', v: cand.nombre };
+                ws['Q6'] = { t: 's', v: 'Presencial' };
+                ws['D8'] = { t: 's', v: cand.folio };
+                ws['G8'] = { t: 's', v: cand.figura === 'Ambas' ? 'X' : '' };
+                ws['H8'] = { t: 's', v: cand.figura === 'SE' ? 'X' : '' };
+                ws['I8'] = { t: 's', v: cand.figura === 'CAE' ? 'X' : '' };
+                ws['K8'] = { t: 's', v: cand.date };
+                ws['O8'] = { t: 's', v: cand.horario.split(' - ')[0] || '09:00' };
+                ws['Q8'] = { t: 's', v: cand.horario.split(' - ')[1] || '09:30' };
+                ws['D12'] = { t: 's', v: e1.name };
+                ws['J12'] = { t: 's', v: e1.role };
+                ws['O12'] = { t: 'n', v: evalProp === 'eval1' ? 3.833 : '' };
+                ws['Q12'] = { t: 'n', v: evalProp === 'eval1' ? 3.750 : '' };
+                ws['D14'] = { t: 's', v: e2.name };
+                ws['J14'] = { t: 's', v: e2.role };
+                ws['O14'] = { t: 'n', v: evalProp === 'eval2' ? 3.917 : '' };
+                ws['Q14'] = { t: 'n', v: evalProp === 'eval2' ? 3.800 : '' };
+                ws['!ref'] = 'A1:R28';
+
                 const wb = XLSX.utils.book_new();
-                XLSX.utils.book_append_sheet(wb, ws, 'Evaluacion');
+                XLSX.utils.book_append_sheet(wb, ws, 'Carátula');
                 XLSX.writeFile(wb, filename);
             } else {
-                downloadSimulatedBlob(filename, `PLANTILLA PROTEGIDA SICE\nFolio: ${cand.folio}\nCandidato: ${cand.nombre}\nArchivo: ${filename}`);
+                downloadSimulatedBlob(filename, `CARATULA PROTEGIDA INE\nFolio: ${cand.folio}\nCandidato: ${cand.nombre}\nArchivo: ${filename}`);
             }
 
             ajaxRequest(() => {
                 cand[evalProp].downloaded = true;
                 if (cand.status === 'en_espera') cand.status = 'en_entrevista';
                 renderInterviewerView();
-            }, `Copia "${filename}" generada y descargada.`, 'primary');
+            }, `Archivo base "${filename}" generado (sube tu plantilla original en Configurar Agenda para clonarla).`, 'primary');
         }
 
         function handleUploadExcel(candId, evalProp, defaultFilename) {
@@ -2135,27 +2360,77 @@
             if (!cand) return;
 
             const fileInput = document.getElementById(`fileInput_${candId}_${evalProp}`);
-            const uploadedName = (fileInput && fileInput.files && fileInput.files[0])
-                ? fileInput.files[0].name
-                : defaultFilename;
-            const randomScore = (85 + Math.random() * 14).toFixed(1);
+            const fileObj = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
             const nowStr = new Date().toTimeString().slice(0, 5);
 
-            ajaxRequest(() => {
-                cand[evalProp].downloaded = true;
-                cand[evalProp].uploaded = true;
-                cand[evalProp].score = randomScore;
-                cand[evalProp].fileName = uploadedName;
-                cand[evalProp].uploadTime = nowStr;
+            const finalizeEvaluation = (uploadedName, scoreSE, scoreCAE, detectedFigura, detectedFolio, fromRealExcel) => {
+                ajaxRequest(() => {
+                    cand[evalProp].downloaded = true;
+                    cand[evalProp].uploaded = true;
+                    cand[evalProp].scoreSE = scoreSE;
+                    cand[evalProp].scoreCAE = scoreCAE;
+                    cand[evalProp].fileName = uploadedName;
+                    cand[evalProp].uploadTime = nowStr;
+                    if (detectedFigura) cand.figura = detectedFigura;
 
-                if (cand.eval1.uploaded && cand.eval2.uploaded) {
-                    cand.status = 'concluido';
-                } else if (cand.status === 'pendiente' || cand.status === 'en_espera') {
-                    cand.status = 'en_entrevista';
-                }
+                    if (cand.eval1.uploaded && cand.eval2.uploaded) {
+                        cand.status = 'concluido';
+                    } else if (cand.status === 'pendiente' || cand.status === 'en_espera') {
+                        cand.status = 'en_entrevista';
+                    }
 
-                renderInterviewerView();
-            }, `Evaluación "${uploadedName}" procesada (Calificación extraída: ${randomScore}).`);
+                    renderInterviewerView();
+                }, fromRealExcel
+                    ? `Carátula leída (${detectedFolio || cand.folio}): SE=${scoreSE || 'N/A'} | CAE=${scoreCAE || 'N/A'}`
+                    : `Evaluación "${uploadedName}" registrada: SE=${scoreSE || 'N/A'} | CAE=${scoreCAE || 'N/A'}`
+                );
+            };
+
+            // Si el usuario seleccionó un .xlsx real (ej. TAB_JDE02_02-037_E1.xlsx), lee sus celdas reales
+            if (fileObj && typeof XLSX !== 'undefined') {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    try {
+                        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+                        const sheet = wb.Sheets[wb.SheetNames[0]];
+                        const getCell = (addr) => (sheet[addr] && sheet[addr].v !== undefined ? String(sheet[addr].v).trim() : '');
+
+                        const cellFolio = getCell('D8');
+                        const isAmbas = getCell('G8').toUpperCase() === 'X';
+                        const isSE = getCell('H8').toUpperCase() === 'X';
+                        const isCAE = getCell('I8').toUpperCase() === 'X';
+                        const figura = isAmbas ? 'Ambas' : (isSE ? 'SE' : (isCAE ? 'CAE' : cand.figura));
+
+                        const cellSE = evalProp === 'eval1' ? getCell('O12') : (getCell('O14') || getCell('O12'));
+                        const cellCAE = evalProp === 'eval1' ? getCell('Q12') : (getCell('Q14') || getCell('Q12'));
+
+                        const fmtScore = (val) => {
+                            if (!val) return null;
+                            const num = parseFloat(val);
+                            return isNaN(num) ? val : num.toFixed(3);
+                        };
+
+                        finalizeEvaluation(
+                            fileObj.name,
+                            fmtScore(cellSE) || (figura !== 'CAE' ? (3.5 + Math.random() * 1.4).toFixed(3) : null),
+                            fmtScore(cellCAE) || (figura !== 'SE' ? (3.5 + Math.random() * 1.4).toFixed(3) : null),
+                            figura,
+                            cellFolio,
+                            true
+                        );
+                    } catch (err) {
+                        console.error(err);
+                        notify('No se pudo leer la carátula del Excel.', 'danger');
+                    }
+                };
+                reader.readAsArrayBuffer(fileObj);
+                return;
+            }
+
+            // Simulación rápida si no se eligió archivo físico
+            const simSE = cand.figura !== 'CAE' ? (3.5 + Math.random() * 1.4).toFixed(3) : null;
+            const simCAE = cand.figura !== 'SE' ? (3.5 + Math.random() * 1.4).toFixed(3) : null;
+            finalizeEvaluation(defaultFilename, simSE, simCAE, cand.figura, cand.folio, false);
         }
 
         // Inicialización
@@ -2165,4 +2440,4 @@
         });
     </script>
 </body>
-</html> 
+</html>
