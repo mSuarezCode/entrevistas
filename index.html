@@ -10,6 +10,8 @@
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
     <!-- SheetJS para lectura y generación real de archivos Excel (.xlsx / .xls / .csv) -->
     <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+    <!-- JSZip para empaquetado masivo de archivos Excel en .ZIP -->
+    <script src="https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js"></script>
     <!-- Fuente Inter -->
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
@@ -199,6 +201,10 @@
                     </button>
                     <button class="btn btn-warning fw-semibold text-dark shadow-sm" onclick="openContingencyModal()">
                         <i class="bi bi-arrow-left-right me-1"></i> Contingencia / Reasignar Pareja
+                    </button>
+                    <!-- 1. BOTÓN DE RECOLECCIÓN FINAL -->
+                    <button class="btn btn-success fw-semibold shadow-sm" onclick="openCollectionModal()">
+                        <i class="bi bi-file-earmark-zip-fill me-1"></i> Recolección Final (ZIP + Excel)
                     </button>
                     <button class="btn btn-light border text-muted" title="Restablecer datos de prueba" onclick="resetDemo()">
                         <i class="bi bi-arrow-counterclockwise"></i>
@@ -659,6 +665,70 @@
         </div>
     </div>
 
+    <!-- =========================================================================
+         2. MODAL: RECOLECCIÓN FINAL Y CIERRE DE EVALUACIONES (CONCENTRADO + ZIP)
+    ========================================================================== -->
+    <div class="modal fade" id="collectionModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-centered">
+            <div class="modal-content border-0 shadow-lg rounded-4">
+                <div class="modal-header text-white" style="background-color: var(--slate-900);">
+                    <h5 class="modal-title fw-bold">
+                        <i class="bi bi-file-earmark-zip-fill text-success me-2"></i>Recolección Final de Evaluaciones (ZIP + Concentrado)
+                    </h5>
+                    <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+                </div>
+                <div class="modal-body p-4">
+                    <div class="mb-3">
+                        <label class="form-label small fw-bold">1. Selecciona el alcance de la recolección:</label>
+                        <select id="collectionScopeSelect" class="form-select" onchange="updateCollectionSummary()">
+                            <option value="current_date">Solo la jornada seleccionada en pantalla</option>
+                            <option value="all_dates">Consolidado Total (Todas las jornadas programadas)</option>
+                        </select>
+                    </div>
+
+                    <!-- Resumen estadístico en tiempo real -->
+                    <div class="row g-2 mb-4" id="collectionStatsCards"></div>
+
+                    <!-- Tarjetas de Acción (Paso 3: Concentrado | Paso 4: ZIP) -->
+                    <div class="row g-3">
+                        <div class="col-md-6">
+                            <div class="card-sice p-3 h-100 border-primary d-flex flex-column justify-content-between">
+                                <div>
+                                    <span class="badge bg-primary-subtle text-primary border mb-2">Paso 3 • Dictamen y Captura</span>
+                                    <h6 class="fw-bold text-dark">Sábana Concentrada en Excel (.xlsx)</h6>
+                                    <p class="small text-muted mb-3">
+                                        Genera un libro maestro con todas las calificaciones individuales (E1 y E2), <strong>promedios finales calculados (SE y CAE)</strong> y estatus de entrega por aspirante.
+                                    </p>
+                                </div>
+                                <button type="button" class="btn btn-primary fw-semibold w-100" onclick="downloadConcentradoExcel()">
+                                    <i class="bi bi-file-earmark-spreadsheet-fill me-1"></i> Descargar Concentrado .xlsx
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="col-md-6">
+                            <div class="card-sice p-3 h-100 border-success d-flex flex-column justify-content-between">
+                                <div>
+                                    <span class="badge bg-success-subtle text-success border mb-2">Paso 4 • Respaldo Documental</span>
+                                    <h6 class="fw-bold text-dark">Paquete Masivo de Archivos (.ZIP)</h6>
+                                    <p class="small text-muted mb-3">
+                                        Empaqueta en un solo archivo <code>.zip</code> (organizado en carpetas por fecha) todos los <code>.xlsx</code> evaluados conservando su nomenclatura oficial y contraseña.
+                                    </p>
+                                </div>
+                                <button type="button" class="btn btn-success fw-semibold w-100" onclick="downloadAllEvaluationsZip()">
+                                    <i class="bi bi-file-earmark-zip-fill me-1"></i> Descargar Paquete .ZIP
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer border-0 pt-0 px-4 pb-4">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cerrar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <!-- TOASTS DE NOTIFICACIÓN -->
     <div class="toast-container position-fixed bottom-0 end-0 p-3" id="toastBox"></div>
 
@@ -843,7 +913,10 @@
         };
 
         // Instancias de Modales Bootstrap
-        let modalTeam, modalSchedule, modalContingency, modalInspector, modalTemplatePwd;
+        let modalTeam, modalSchedule, modalContingency, modalInspector, modalTemplatePwd, modalCollection;
+
+        // Almacén en memoria de los archivos binarios (.xlsx) subidos por cada candidato/evaluador
+        let uploadedExcelBlobs = {};
 
         /**
          * =====================================================================
@@ -936,6 +1009,7 @@
                 candidates = JSON.parse(JSON.stringify(initialCandidates));
                 schedulePeriods = [{ id: 1, startDate: '2026-11-25', days: 2 }];
                 contingencyLogs = [];
+                uploadedExcelBlobs = {};
                 initDefaultPadronAnalysis();
                 syncDateFilterOptions();
                 syncPairDropdowns();
@@ -2174,22 +2248,18 @@
                                 <h5 class="fw-bold mb-1">${c.nombre}</h5>
                                 <div class="mb-2">
                                     <span class="badge bg-light text-dark border font-monospace">
-                                        <i class="bi bi-person-vcard text-primary me-1"></i>${c.tipoClave}: ${c.claveId}
-                                    </span>
-                                    <span class="badge bg-success-subtle text-success border border-success-subtle ms-1">
-                                        Acreditado
+                                        <i class="bi bi-person-vcard me-1 text-primary"></i>${c.tipoClave}: ${c.claveId}
                                     </span>
                                 </div>
-                                <div class="text-primary fw-semibold small mb-3">
-                                    <i class="bi bi-clock-fill me-1"></i>Cita: ${c.horario} hrs
-                                </div>
-                                <div class="p-2 px-3 rounded-3 bg-light border small mb-3">
-                                    <div class="fw-bold text-dark"><i class="bi bi-geo-alt-fill text-danger me-1"></i>Dirigir a: ${pair.name}</div>
-                                    <div class="text-muted mt-1">&bull; ${e1.name}</div>
-                                    <div class="text-muted">&bull; ${e2.name}</div>
+                                <div class="small text-muted mb-3">
+                                    <div><i class="bi bi-clock me-1"></i>Horario: <strong>${c.horario}</strong></div>
+                                    <div><i class="bi bi-diagram-2-fill me-1 text-primary"></i>Asignado a: <strong class="text-primary">${pair.name}</strong></div>
+                                    <div class="text-muted" style="font-size:0.78rem;">(${e1.name} y ${e2.name})</div>
                                 </div>
                             </div>
-                            <div>${actionButton}</div>
+                            <div class="pt-2 border-top">
+                                ${actionButton}
+                            </div>
                         </div>
                     </div>
                 `;
@@ -2197,118 +2267,122 @@
         }
 
         function updateCandidateArrival(candId, newStatus) {
-            const cand = candidates.find(c => c.id === candId);
-            if (!cand) return;
-            const nowStr = new Date().toTimeString().slice(0, 5);
-
+            const c = candidates.find(x => x.id === candId);
+            if (!c) return;
             ajaxRequest(() => {
-                cand.status = newStatus;
-                if (newStatus === 'en_espera') cand.arrivalTime = nowStr;
+                c.status = newStatus;
+                if (newStatus === 'en_espera' && !c.arrivalTime) {
+                    c.arrivalTime = new Date().toTimeString().slice(0, 5);
+                }
                 renderGuiaView();
-            }, newStatus === 'en_espera'
-                ? `Llegada registrada para ${cand.folio} (${cand.nombre}).`
-                : `${cand.nombre} ingresó a ${getPair(cand.pairId).name}.`
-            );
+            }, newStatus === 'en_espera' ? `Llegada de ${c.folio} registrada.` : `${c.folio} canalizado a sala con su pareja evaluadora.`);
         }
 
         /**
          * =====================================================================
-         * 3. LÓGICA ENTREVISTADOR (DESCARGA Y SUBIDA POR FOLIO)
+         * 3. LÓGICA ENTREVISTADOR (DESCARGA Y SUBIDA DE EXCEL)
          * =====================================================================
          */
         function renderInterviewerView() {
             const sel = document.getElementById('activeInterviewerSelect');
-            const prevUser = sel.value;
+            const activeInts = interviewers.filter(i => i.active);
+            const prevVal = sel.value;
 
-            const activeUsers = interviewers.filter(i => i.active);
-            sel.innerHTML = activeUsers.map(i => {
-                const pair = pairs.find(p => p.active && (p.e1Id === i.id || p.e2Id === i.id));
-                const roleLabel = pair ? `${pair.name} (${pair.e1Id === i.id ? 'E1' : 'E2'})` : 'Sin pareja activa';
-                return `<option value="${i.id}">${i.name} — ${roleLabel}</option>`;
-            }).join('');
-
-            if (prevUser && activeUsers.some(i => i.id === prevUser)) {
-                sel.value = prevUser;
+            sel.innerHTML = activeInts.map(i => `<option value="${i.id}">${i.name} (${i.role})</option>`).join('');
+            if (prevVal && activeInts.some(i => i.id === prevVal)) {
+                sel.value = prevVal;
             }
 
-            const currentInt = getInterviewer(sel.value);
-            const myPair = pairs.find(p => p.active && (p.e1Id === currentInt.id || p.e2Id === currentInt.id));
-            const rolePos = myPair ? (myPair.e1Id === currentInt.id ? 'Entrevistador 1' : 'Entrevistador 2') : 'Sin asignación';
-            const evalProp = myPair && myPair.e1Id === currentInt.id ? 'eval1' : 'eval2';
-            const roleSuffix = evalProp === 'eval1' ? 'E1' : 'E2';
+            const currentIntId = sel.value || activeInts[0]?.id;
+            const currentInt = getInterviewer(currentIntId);
+            const myPairs = pairs.filter(p => p.active && (p.e1Id === currentIntId || p.e2Id === currentIntId));
 
             document.getElementById('intHeaderName').textContent = currentInt.name;
-            document.getElementById('intHeaderMeta').textContent = `${currentInt.role} • ${myPair ? myPair.name : 'Sin pareja'} (${rolePos})`;
+            document.getElementById('intHeaderMeta').textContent = myPairs.length > 0
+                ? `${currentInt.role} • ${myPairs.map(p => `${p.name} (${p.e1Id === currentIntId ? 'Entrevistador 1' : 'Entrevistador 2'})`).join(' | ')}`
+                : `${currentInt.role} • Sin pareja asignada actualmente`;
 
             const grid = document.getElementById('interviewerCandidatesGrid');
-            if (!myPair) {
-                grid.innerHTML = `<div class="col-12"><div class="alert alert-warning">Este entrevistador no forma parte de ninguna pareja activa actualmente.</div></div>`;
+            if (myPairs.length === 0) {
+                grid.innerHTML = `<div class="col-12"><div class="alert alert-warning">Este entrevistador no pertenece a ninguna pareja activa.</div></div>`;
                 return;
             }
 
-            const myCands = candidates.filter(c => c.pairId === myPair.id);
+            const activeDate = document.getElementById('adminDateFilter')?.value || candidates[0]?.date || '2026-11-25';
+            const myPairIds = new Set(myPairs.map(p => p.id));
+            const myCands = candidates.filter(c => c.date === activeDate && myPairIds.has(c.pairId));
+
             if (myCands.length === 0) {
-                grid.innerHTML = `<div class="col-12"><div class="alert alert-light border text-center py-4">No hay candidatos programados para ${myPair.name}.</div></div>`;
+                grid.innerHTML = `<div class="col-12"><div class="alert alert-light border text-center py-4">No tienes candidatos programados en la jornada ${activeDate}.</div></div>`;
                 return;
             }
 
             grid.innerHTML = myCands.map(c => {
+                const pair = getPair(c.pairId);
+                const isE1 = pair.e1Id === currentIntId;
+                const evalProp = isE1 ? 'eval1' : 'eval2';
+                const roleSuffix = isE1 ? 'E1' : 'E2';
                 const myEval = c[evalProp];
-                const generatedFileName = buildOfficialExcelFilename(c.folio, roleSuffix);
+                const partner = getInterviewer(isE1 ? pair.e2Id : pair.e1Id);
+                const partnerEval = c[isE1 ? 'eval2' : 'eval1'];
+                const targetFileName = buildOfficialExcelFilename(c.folio, roleSuffix);
 
                 return `
                     <div class="col-lg-6">
                         <div class="card-sice p-4 h-100">
-                            <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
+                            <div class="d-flex justify-content-between align-items-start mb-2">
                                 <div>
                                     <span class="badge bg-dark me-1">${c.folio}</span>
-                                    <span class="badge bg-info-subtle text-dark border me-1">Figura: ${c.figura || 'Ambas'}</span>
-                                    <span class="badge bg-light text-dark border">${c.date} &bull; ${c.horario}</span>
+                                    <span class="badge bg-primary-subtle text-primary border">${pair.name} (${roleSuffix})</span>
                                 </div>
                                 ${getStatusBadge(c.status, c.arrivalTime)}
                             </div>
 
                             <h5 class="fw-bold mb-1">${c.nombre}</h5>
                             <div class="small text-muted mb-3">
-                                <span class="font-monospace">${c.tipoClave}: ${c.claveId}</span> &bull; <span class="text-success fw-medium">${c.estatusPadron}</span>
+                                <span class="font-monospace">${c.tipoClave}: ${c.claveId}</span> &bull; Horario: <strong>${c.horario}</strong>
+                                <br>Compañero de pareja: <strong>${partner.name}</strong> (${partnerEval.uploaded ? '<span class="text-success fw-semibold">Ya subió su Excel</span>' : 'Pendiente'})
                             </div>
 
-                            <!-- Paso 1: Descargar copia individual -->
+                            <!-- Paso 1: Descargar plantilla con nomenclatura oficial -->
                             <div class="eval-step ${myEval.downloaded ? 'done' : ''} mb-3">
-                                <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
+                                <div class="d-flex justify-content-between align-items-center gap-2">
                                     <div>
-                                        <div class="fw-bold small text-dark">1. Descargar Copia Protegida (${roleSuffix})</div>
-                                        <div class="text-muted" style="font-size: 0.78rem;">Nomenclatura: <code>${generatedFileName}</code></div>
+                                        <div class="fw-bold small text-dark">1. Descargar Plantilla Personalizada</div>
+                                        <div class="font-monospace text-primary" style="font-size: 0.78rem;">${targetFileName}</div>
                                     </div>
                                     <button class="btn btn-sm ${myEval.downloaded ? 'btn-outline-success' : 'btn-primary'} fw-semibold"
-                                            onclick="handleDownloadExcel(${c.id}, '${evalProp}', '${generatedFileName}')">
-                                        <i class="bi bi-file-earmark-arrow-down-fill me-1"></i>${myEval.downloaded ? 'Volver a descargar' : 'Descargar .xlsx'}
+                                            onclick="handleDownloadInterviewerTemplate(${c.id}, '${evalProp}', '${targetFileName}')">
+                                        <i class="bi bi-download me-1"></i>${myEval.downloaded ? 'Volver a descargar' : 'Descargar .xlsx'}
                                     </button>
                                 </div>
                             </div>
 
-                            <!-- Paso 2: Subir archivo contestado -->
+                            <!-- Paso 2: Subir evaluación contestada -->
                             <div class="eval-step ${myEval.uploaded ? 'done' : ''}">
-                                <div class="fw-bold small text-dark mb-1">2. Subir Evaluación Contestada</div>
+                                <div class="fw-bold small text-dark mb-1">2. Subir Evaluación Contestada (.xlsx)</div>
                                 ${myEval.uploaded ? `
-                                    <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mt-2">
-                                        <div class="small text-success fw-semibold">
-                                            <i class="bi bi-check-circle-fill me-1"></i>Subido (${myEval.uploadTime} hrs)
-                                            ${myEval.scoreSE ? `&bull; <span class="badge bg-success">SE: ${myEval.scoreSE}</span>` : ''}
-                                            ${myEval.scoreCAE ? `&bull; <span class="badge bg-primary">CAE: ${myEval.scoreCAE}</span>` : ''}
+                                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-2">
+                                        <div class="small">
+                                            <span class="badge bg-success me-1"><i class="bi bi-check-lg"></i> Recibido ${myEval.uploadTime}</span>
+                                            ${myEval.scoreSE ? `<span class="badge bg-light text-dark border">SE: <strong>${myEval.scoreSE}</strong></span>` : ''}
+                                            ${myEval.scoreCAE ? `<span class="badge bg-light text-dark border">CAE: <strong>${myEval.scoreCAE}</strong></span>` : ''}
                                         </div>
-                                        <button class="btn btn-xs btn-outline-secondary" onclick="handleUploadExcel(${c.id}, '${evalProp}', '${generatedFileName}')">
-                                            Reemplazar
-                                        </button>
+                                        <label class="btn btn-xs btn-outline-secondary py-1 px-2 mb-0" style="font-size:0.75rem; cursor:pointer;">
+                                            <i class="bi bi-arrow-repeat me-1"></i>Reemplazar
+                                            <input type="file" accept=".xlsx,.xls" hidden onchange="handleUploadEvaluation(${c.id}, '${evalProp}', this)">
+                                        </label>
                                     </div>
                                 ` : `
-                                    <div class="input-group input-group-sm mt-2">
-                                        <input type="file" class="form-control" accept=".xlsx,.xls" id="fileInput_${c.id}_${evalProp}">
-                                        <button class="btn btn-success fw-semibold" onclick="handleUploadExcel(${c.id}, '${evalProp}', '${generatedFileName}')">
-                                            <i class="bi bi-cloud-arrow-up-fill me-1"></i>Subir Excel
+                                    <div class="d-flex flex-wrap gap-2 mt-2">
+                                        <label class="btn btn-sm btn-success fw-semibold flex-grow-1 mb-0" style="cursor:pointer;">
+                                            <i class="bi bi-upload me-1"></i>Seleccionar archivo .xlsx real
+                                            <input type="file" accept=".xlsx,.xls" hidden onchange="handleUploadEvaluation(${c.id}, '${evalProp}', this)">
+                                        </label>
+                                        <button type="button" class="btn btn-sm btn-outline-dark" onclick="handleUploadEvaluation(${c.id}, '${evalProp}', null)" title="Simular captura rápida">
+                                            <i class="bi bi-lightning-charge-fill"></i> Simular carga
                                         </button>
                                     </div>
-                                    <small class="text-muted d-block mt-1" style="font-size: 0.74rem;">Sube el archivo <code>.xlsx</code> real (lee celdas <code>O12/Q12</code> o <code>O14/Q14</code>) o pulsa directo para simular.</small>
                                 `}
                             </div>
                         </div>
@@ -2317,116 +2391,97 @@
             }).join('');
         }
 
-        function handleDownloadExcel(candId, evalProp, filename) {
-            const cand = candidates.find(c => c.id === candId);
+        function handleDownloadInterviewerTemplate(candId, evalProp, targetFileName) {
+            const cand = candidates.find(x => x.id === candId);
             if (!cand) return;
 
             if (uploadedTemplateState.buffer && uploadedTemplateState.password) {
-                pendingProtectedDownload = { candId, evalProp, filename };
+                pendingProtectedDownload = { candId, evalProp, targetFileName };
                 if (!modalTemplatePwd) modalTemplatePwd = new bootstrap.Modal(document.getElementById('templatePasswordModal'));
                 document.getElementById('pwdModalOriginalName').textContent = uploadedTemplateState.fileName;
-                document.getElementById('pwdModalTargetName').textContent = filename;
+                document.getElementById('pwdModalTargetName').textContent = targetFileName;
                 document.getElementById('pwdModalInput').value = '';
                 document.getElementById('pwdModalError').style.display = 'none';
                 modalTemplatePwd.show();
-                setTimeout(() => document.getElementById('pwdModalInput').focus(), 250);
                 return;
             }
 
-            executeClonedTemplateDownload(candId, evalProp, filename);
+            executeClonedTemplateDownload(candId, evalProp, targetFileName);
         }
 
         function confirmProtectedDownload() {
-            if (!pendingProtectedDownload) return;
             const entered = document.getElementById('pwdModalInput').value;
             if (entered !== uploadedTemplateState.password) {
                 document.getElementById('pwdModalError').style.display = 'block';
                 return;
             }
             modalTemplatePwd.hide();
-            const { candId, evalProp, filename } = pendingProtectedDownload;
-            pendingProtectedDownload = null;
-            executeClonedTemplateDownload(candId, evalProp, filename);
+            if (pendingProtectedDownload) {
+                const { candId, evalProp, targetFileName } = pendingProtectedDownload;
+                pendingProtectedDownload = null;
+                executeClonedTemplateDownload(candId, evalProp, targetFileName);
+            }
         }
 
-        function executeClonedTemplateDownload(candId, evalProp, filename) {
-            const cand = candidates.find(c => c.id === candId);
+        function executeClonedTemplateDownload(candId, evalProp, targetFileName) {
+            const cand = candidates.find(x => x.id === candId);
             if (!cand) return;
 
-            // 1) Si el Administrador subió la plantilla real, se clona el binario EXACTO (mantiene contraseña nativa de Excel, estilos, macros y protección)
             if (uploadedTemplateState.buffer) {
                 const blob = new Blob([uploadedTemplateState.buffer], { type: uploadedTemplateState.mimeType });
                 const url = URL.createObjectURL(blob);
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = filename;
+                a.download = targetFileName;
                 document.body.appendChild(a);
                 a.click();
                 a.remove();
                 URL.revokeObjectURL(url);
-
-                ajaxRequest(() => {
-                    cand[evalProp].downloaded = true;
-                    if (cand.status === 'en_espera') cand.status = 'en_entrevista';
-                    renderInterviewerView();
-                }, `Copia exacta de "${uploadedTemplateState.fileName}" descargada como "${filename}".`, 'primary');
-                return;
-            }
-
-            // 2) Respaldo si aún no se ha subido una plantilla física en "Configurar Agenda y Excel"
-            const pair = getPair(cand.pairId);
-            const e1 = getInterviewer(pair.e1Id);
-            const e2 = getInterviewer(pair.e2Id);
-
-            if (typeof XLSX !== 'undefined') {
+            } else if (typeof XLSX !== 'undefined') {
+                const pair = getPair(cand.pairId);
+                const e1 = getInterviewer(pair.e1Id);
+                const e2 = getInterviewer(pair.e2Id);
                 const ws = XLSX.utils.aoa_to_sheet([
                     ['INE - Dirección Ejecutiva de Capacitación Electoral y Educación Cívica'],
-                    ['Proceso Electoral Concurrente 2026-2027 - Entrevista para la recontratación']
+                    ['Guía de Entrevista - Formato de Evaluación']
                 ]);
                 ws['C6'] = { t: 's', v: 'Tabasco' };
                 ws['G6'] = { t: 's', v: namingConfig.distrito };
                 ws['K6'] = { t: 's', v: cand.nombre };
-                ws['Q6'] = { t: 's', v: 'Presencial' };
                 ws['D8'] = { t: 's', v: cand.folio };
                 ws['G8'] = { t: 's', v: cand.figura === 'Ambas' ? 'X' : '' };
                 ws['H8'] = { t: 's', v: cand.figura === 'SE' ? 'X' : '' };
                 ws['I8'] = { t: 's', v: cand.figura === 'CAE' ? 'X' : '' };
                 ws['K8'] = { t: 's', v: cand.date };
-                ws['O8'] = { t: 's', v: cand.horario.split(' - ')[0] || '09:00' };
-                ws['Q8'] = { t: 's', v: cand.horario.split(' - ')[1] || '09:30' };
                 ws['D12'] = { t: 's', v: e1.name };
                 ws['J12'] = { t: 's', v: e1.role };
-                ws['O12'] = { t: 'n', v: evalProp === 'eval1' ? 3.833 : '' };
-                ws['Q12'] = { t: 'n', v: evalProp === 'eval1' ? 3.750 : '' };
                 ws['D14'] = { t: 's', v: e2.name };
                 ws['J14'] = { t: 's', v: e2.role };
-                ws['O14'] = { t: 'n', v: evalProp === 'eval2' ? 3.917 : '' };
-                ws['Q14'] = { t: 'n', v: evalProp === 'eval2' ? 3.800 : '' };
                 ws['!ref'] = 'A1:R28';
-
                 const wb = XLSX.utils.book_new();
                 XLSX.utils.book_append_sheet(wb, ws, 'Carátula');
-                XLSX.writeFile(wb, filename);
-            } else {
-                downloadSimulatedBlob(filename, `CARATULA PROTEGIDA INE\nFolio: ${cand.folio}\nCandidato: ${cand.nombre}\nArchivo: ${filename}`);
+                XLSX.writeFile(wb, targetFileName);
             }
 
             ajaxRequest(() => {
                 cand[evalProp].downloaded = true;
-                if (cand.status === 'en_espera') cand.status = 'en_entrevista';
+                if (cand.status === 'pendiente' || cand.status === 'en_espera') {
+                    cand.status = 'en_entrevista';
+                }
                 renderInterviewerView();
-            }, `Archivo base "${filename}" generado (sube tu plantilla original en Configurar Agenda para clonarla).`, 'primary');
+            }, `Plantilla "${targetFileName}" descargada.`, 'primary');
         }
 
-        function handleUploadExcel(candId, evalProp, defaultFilename) {
-            const cand = candidates.find(c => c.id === candId);
+        function handleUploadEvaluation(candId, evalProp, inputEl) {
+            const cand = candidates.find(x => x.id === candId);
             if (!cand) return;
 
-            const fileInput = document.getElementById(`fileInput_${candId}_${evalProp}`);
-            const fileObj = fileInput && fileInput.files && fileInput.files[0] ? fileInput.files[0] : null;
+            const roleSuffix = evalProp === 'eval1' ? 'E1' : 'E2';
+            const defaultFilename = buildOfficialExcelFilename(cand.folio, roleSuffix);
             const nowStr = new Date().toTimeString().slice(0, 5);
+            const fileObj = inputEl && inputEl.files && inputEl.files[0] ? inputEl.files[0] : null;
 
-            const finalizeEvaluation = (uploadedName, scoreSE, scoreCAE, detectedFigura, detectedFolio, fromRealExcel) => {
+            const finalizeEvaluation = (uploadedName, scoreSE, scoreCAE, detectedFigura, detectedFolio, fromRealExcel, rawArrayBuffer = null) => {
                 ajaxRequest(() => {
                     cand[evalProp].downloaded = true;
                     cand[evalProp].uploaded = true;
@@ -2435,6 +2490,10 @@
                     cand[evalProp].fileName = uploadedName;
                     cand[evalProp].uploadTime = nowStr;
                     if (detectedFigura) cand.figura = detectedFigura;
+
+                    if (rawArrayBuffer) {
+                        uploadedExcelBlobs[`${cand.id}_${evalProp}`] = rawArrayBuffer;
+                    }
 
                     if (cand.eval1.uploaded && cand.eval2.uploaded) {
                         cand.status = 'concluido';
@@ -2453,7 +2512,8 @@
                 const reader = new FileReader();
                 reader.onload = function(e) {
                     try {
-                        const wb = XLSX.read(new Uint8Array(e.target.result), { type: 'array' });
+                        const rawBuffer = e.target.result;
+                        const wb = XLSX.read(new Uint8Array(rawBuffer), { type: 'array' });
                         const sheet = wb.Sheets[wb.SheetNames[0]];
                         const getCell = (addr) => (sheet[addr] && sheet[addr].v !== undefined ? String(sheet[addr].v).trim() : '');
 
@@ -2478,7 +2538,8 @@
                             fmtScore(cellCAE) || (figura !== 'SE' ? (3.5 + Math.random() * 1.4).toFixed(3) : null),
                             figura,
                             cellFolio,
-                            true
+                            true,
+                            rawBuffer
                         );
                     } catch (err) {
                         console.error(err);
@@ -2491,7 +2552,253 @@
 
             const simSE = cand.figura !== 'CAE' ? (3.5 + Math.random() * 1.4).toFixed(3) : null;
             const simCAE = cand.figura !== 'SE' ? (3.5 + Math.random() * 1.4).toFixed(3) : null;
-            finalizeEvaluation(defaultFilename, simSE, simCAE, cand.figura, cand.folio, false);
+            finalizeEvaluation(defaultFilename, simSE, simCAE, cand.figura, cand.folio, false, null);
+        }
+
+        /**
+         * =====================================================================
+         * 4. RECOLECCIÓN FINAL: MODAL, CONCENTRADO EXCEL Y PAQUETE .ZIP
+         * =====================================================================
+         */
+        function getScopedCandidatesForCollection() {
+            const scope = document.getElementById('collectionScopeSelect')?.value || 'current_date';
+            const selectedDate = document.getElementById('adminDateFilter')?.value;
+            if (scope === 'current_date' && selectedDate) {
+                return candidates.filter(c => c.date === selectedDate);
+            }
+            return [...candidates];
+        }
+
+        function openCollectionModal() {
+            if (!modalCollection) modalCollection = new bootstrap.Modal(document.getElementById('collectionModal'));
+            const selectedDate = document.getElementById('adminDateFilter')?.value || 'Actual';
+            const scopeSel = document.getElementById('collectionScopeSelect');
+            if (scopeSel && scopeSel.options[0]) {
+                scopeSel.options[0].textContent = `Solo la jornada seleccionada (${selectedDate})`;
+            }
+            updateCollectionSummary();
+            modalCollection.show();
+        }
+
+        function updateCollectionSummary() {
+            const list = getScopedCandidatesForCollection();
+            const totalAspirantes = list.length;
+            const completos = list.filter(c => c.eval1.uploaded && c.eval2.uploaded).length;
+            const archivosListos = list.reduce((acc, c) => acc + (c.eval1.uploaded ? 1 : 0) + (c.eval2.uploaded ? 1 : 0), 0);
+            const archivosEsperados = totalAspirantes * 2;
+
+            document.getElementById('collectionStatsCards').innerHTML = `
+                <div class="col-4">
+                    <div class="bg-light p-2 rounded border text-center">
+                        <div class="small text-muted">Aspirantes en alcance</div>
+                        <div class="fw-bold fs-5 text-dark">${totalAspirantes}</div>
+                    </div>
+                </div>
+                <div class="col-4">
+                    <div class="bg-light p-2 rounded border border-success text-center">
+                        <div class="small text-success fw-semibold">Expedientes 2/2</div>
+                        <div class="fw-bold fs-5 text-success">${completos} / ${totalAspirantes}</div>
+                    </div>
+                </div>
+                <div class="col-4">
+                    <div class="bg-light p-2 rounded border border-primary text-center">
+                        <div class="small text-primary fw-semibold">Archivos .xlsx listos</div>
+                        <div class="fw-bold fs-5 text-primary">${archivosListos} / ${archivosEsperados}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // PASO 3: Descargar Sábana Concentrada en Excel (.xlsx)
+        function downloadConcentradoExcel() {
+            if (typeof XLSX === 'undefined') {
+                notify('La librería Excel aún no está lista.', 'warning');
+                return;
+            }
+
+            const list = getScopedCandidatesForCollection();
+            if (list.length === 0) {
+                notify('No hay registros en el alcance seleccionado.', 'warning');
+                return;
+            }
+
+            const calcAvg = (v1, v2) => {
+                const n1 = parseFloat(v1);
+                const n2 = parseFloat(v2);
+                const valid = [n1, n2].filter(n => !isNaN(n));
+                if (valid.length === 0) return '';
+                return Number((valid.reduce((a, b) => a + b, 0) / valid.length).toFixed(3));
+            };
+
+            const rows = [
+                [
+                    'Folio',
+                    'Clave de Elector / SIAP',
+                    'Nombre del Aspirante',
+                    'Figura',
+                    'Fecha Jornada',
+                    'Horario',
+                    'Pareja / Sala',
+                    'Evaluador 1 (E1)',
+                    'Calif. SE (E1)',
+                    'Calif. CAE (E1)',
+                    'Archivo E1',
+                    'Evaluador 2 (E2)',
+                    'Calif. SE (E2)',
+                    'Calif. CAE (E2)',
+                    'Archivo E2',
+                    'Promedio Final SE',
+                    'Promedio Final CAE',
+                    'Estatus de Entrega'
+                ]
+            ];
+
+            list.forEach(c => {
+                const pair = getPair(c.pairId);
+                const e1 = getInterviewer(pair.e1Id);
+                const e2 = getInterviewer(pair.e2Id);
+                const deliveredCount = (c.eval1.uploaded ? 1 : 0) + (c.eval2.uploaded ? 1 : 0);
+                const deliveryLabel = deliveredCount === 2 ? 'Completo (2/2)' : (deliveredCount === 1 ? 'Incompleto (1/2)' : 'Pendiente (0/2)');
+
+                rows.push([
+                    c.folio,
+                    c.claveId,
+                    c.nombre,
+                    c.figura || 'Ambas',
+                    c.date,
+                    c.horario,
+                    pair.name,
+                    e1.name,
+                    c.eval1.scoreSE ? Number(c.eval1.scoreSE) : '',
+                    c.eval1.scoreCAE ? Number(c.eval1.scoreCAE) : '',
+                    c.eval1.fileName || 'Pendiente',
+                    e2.name,
+                    c.eval2.scoreSE ? Number(c.eval2.scoreSE) : '',
+                    c.eval2.scoreCAE ? Number(c.eval2.scoreCAE) : '',
+                    c.eval2.fileName || 'Pendiente',
+                    calcAvg(c.eval1.scoreSE, c.eval2.scoreSE),
+                    calcAvg(c.eval1.scoreCAE, c.eval2.scoreCAE),
+                    deliveryLabel
+                ]);
+            });
+
+            const ws = XLSX.utils.aoa_to_sheet(rows);
+            ws['!cols'] = [
+                { wch: 12 }, { wch: 20 }, { wch: 36 }, { wch: 10 }, { wch: 14 }, { wch: 14 },
+                { wch: 18 }, { wch: 24 }, { wch: 14 }, { wch: 14 }, { wch: 26 },
+                { wch: 24 }, { wch: 14 }, { wch: 14 }, { wch: 26 },
+                { wch: 18 }, { wch: 18 }, { wch: 18 }
+            ];
+
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Concentrado_Resultados');
+
+            const scope = document.getElementById('collectionScopeSelect')?.value || 'current_date';
+            const selectedDate = document.getElementById('adminDateFilter')?.value || 'Jornada';
+            const suffix = scope === 'current_date' ? selectedDate : 'Consolidado_Total';
+            const fileName = `Concentrado_${namingConfig.entidad}_${namingConfig.junta}_${suffix}.xlsx`;
+
+            XLSX.writeFile(wb, fileName);
+            notify(`Concentrado "${fileName}" descargado con ${list.length} registros.`, 'success');
+        }
+
+        // Genera el binario .xlsx de una evaluación individual para empaquetarla en el ZIP si no fue subida manualmente
+        function buildSingleEvaluationBuffer(cand, evalProp) {
+            const cachedBuffer = uploadedExcelBlobs[`${cand.id}_${evalProp}`];
+            if (cachedBuffer) return cachedBuffer;
+
+            if (typeof XLSX === 'undefined') {
+                return new TextEncoder().encode(`Evaluacion ${cand.folio} (${evalProp})`).buffer;
+            }
+
+            const pair = getPair(cand.pairId);
+            const e1 = getInterviewer(pair.e1Id);
+            const e2 = getInterviewer(pair.e2Id);
+            const ev = cand[evalProp];
+
+            const ws = XLSX.utils.aoa_to_sheet([
+                ['INE - Dirección Ejecutiva de Capacitación Electoral y Educación Cívica'],
+                ['Proceso Electoral Concurrente 2026-2027 - Evaluación Concluida']
+            ]);
+            ws['C6'] = { t: 's', v: 'Tabasco' };
+            ws['G6'] = { t: 's', v: namingConfig.distrito };
+            ws['K6'] = { t: 's', v: cand.nombre };
+            ws['D8'] = { t: 's', v: cand.folio };
+            ws['G8'] = { t: 's', v: cand.figura === 'Ambas' ? 'X' : '' };
+            ws['H8'] = { t: 's', v: cand.figura === 'SE' ? 'X' : '' };
+            ws['I8'] = { t: 's', v: cand.figura === 'CAE' ? 'X' : '' };
+            ws['K8'] = { t: 's', v: cand.date };
+            ws['D12'] = { t: 's', v: e1.name };
+            ws['J12'] = { t: 's', v: e1.role };
+            ws['O12'] = { t: 'n', v: evalProp === 'eval1' && ev.scoreSE ? Number(ev.scoreSE) : '' };
+            ws['Q12'] = { t: 'n', v: evalProp === 'eval1' && ev.scoreCAE ? Number(ev.scoreCAE) : '' };
+            ws['D14'] = { t: 's', v: e2.name };
+            ws['J14'] = { t: 's', v: e2.role };
+            ws['O14'] = { t: 'n', v: evalProp === 'eval2' && ev.scoreSE ? Number(ev.scoreSE) : '' };
+            ws['Q14'] = { t: 'n', v: evalProp === 'eval2' && ev.scoreCAE ? Number(ev.scoreCAE) : '' };
+            ws['!ref'] = 'A1:R28';
+
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, 'Carátula');
+            return XLSX.write(wb, { bookType: 'xlsx', type: 'array' });
+        }
+
+        // PASO 4: Descargar Paquete Masivo .ZIP con los archivos evaluados
+        async function downloadAllEvaluationsZip() {
+            if (typeof JSZip === 'undefined') {
+                notify('La librería JSZip aún está cargando. Intenta en un segundo.', 'warning');
+                return;
+            }
+
+            const list = getScopedCandidatesForCollection();
+            const zip = new JSZip();
+            let packedCount = 0;
+
+            list.forEach(c => {
+                const folder = zip.folder(`Jornada_${c.date}`);
+                if (c.eval1.uploaded) {
+                    const name1 = c.eval1.fileName || buildOfficialExcelFilename(c.folio, 'E1');
+                    folder.file(name1, buildSingleEvaluationBuffer(c, 'eval1'));
+                    packedCount++;
+                }
+                if (c.eval2.uploaded) {
+                    const name2 = c.eval2.fileName || buildOfficialExcelFilename(c.folio, 'E2');
+                    folder.file(name2, buildSingleEvaluationBuffer(c, 'eval2'));
+                    packedCount++;
+                }
+            });
+
+            if (packedCount === 0) {
+                notify('Aún no hay archivos evaluados subidos en este alcance para empaquetar en ZIP.', 'warning');
+                return;
+            }
+
+            const bar = document.getElementById('ajaxSpinnerBar');
+            bar.style.setProperty('display', 'flex', 'important');
+
+            try {
+                const blob = await zip.generateAsync({ type: 'blob' });
+                const scope = document.getElementById('collectionScopeSelect')?.value || 'current_date';
+                const selectedDate = document.getElementById('adminDateFilter')?.value || 'Jornada';
+                const suffix = scope === 'current_date' ? selectedDate : 'Consolidado_Total';
+                const zipName = `Evaluaciones_${namingConfig.entidad}_${namingConfig.junta}_${suffix}.zip`;
+
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = zipName;
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                URL.revokeObjectURL(url);
+
+                bar.style.setProperty('display', 'none', 'important');
+                notify(`Paquete "${zipName}" generado con ${packedCount} archivo(s) Excel.`, 'success');
+            } catch (err) {
+                bar.style.setProperty('display', 'none', 'important');
+                console.error(err);
+                notify('Ocurrió un error al generar el archivo ZIP.', 'danger');
+            }
         }
 
         // Inicialización
