@@ -12,32 +12,43 @@ class InitialUsersSeeder extends Seeder
         $users = auth()->getProvider();
         $db    = \Config\Database::connect();
 
+        // Limpiar registros previos para evitar duplicados al re-ejecutar
+        $db->query('SET FOREIGN_KEY_CHECKS = 0');
+        $db->table('evaluation_pairs')->truncate();
+        $db->table('interviewers')->truncate();
+        $db->table('auth_groups_users')->truncate();
+        $db->table('auth_identities')->truncate();
+        $db->table('users')->truncate();
+        $db->table('journey_configs')->truncate();
+        $db->query('SET FOREIGN_KEY_CHECKS = 1');
+
+        // Helper para asegurar que Shield guarde email + password en auth_identities
+        $createShieldUser = static function (string $username, string $email, string $password, string $group) use ($users) {
+            $user = new User([
+                'username' => $username,
+                'active'   => 1,
+            ]);
+            $users->save($user);
+
+            $savedUser = $users->findById($users->getInsertID());
+            $savedUser->setEmail($email);
+            $savedUser->setPassword($password);
+            $users->save($savedUser);
+            $savedUser->addGroup($group);
+
+            return $savedUser;
+        };
+
         // 1. Crear Usuario Administrador
-        $admin = new User([
-            'username' => 'admin',
-            'email'    => 'admin@sice.local',
-            'password' => 'Admin1234!',
-            'active'   => 1,
-        ]);
-        $users->save($admin);
-        $adminUser = $users->findById($users->getInsertID());
-        $adminUser->addGroup('admin');
+        $createShieldUser('admin', 'admin@sice.local', 'Admin1234!', 'admin');
 
         // 2. Crear Usuario Encargado de Guía
-        $guia = new User([
-            'username' => 'guia',
-            'email'    => 'guia@sice.local',
-            'password' => 'Guia1234!',
-            'active'   => 1,
-        ]);
-        $users->save($guia);
-        $guiaUser = $users->findById($users->getInsertID());
-        $guiaUser->addGroup('guia');
+        $createShieldUser('guia', 'guia@sice.local', 'Guia1234!', 'guia');
 
         // 3. Crear los 12 Entrevistadores reales vinculados a Shield
         $staff = [
-            ['username' => 'edith.molgado',      'name' => 'Lic. Edith Molgado Olivares',            'role' => 'Vocal Ejecutiva de Junta Distrital'],
             ['username' => 'christian.landis',   'name' => 'Lic. Christian Landis Rito',             'role' => 'Vocal Secretario de Junta Distrital'],
+            ['username' => 'edith.molgado',      'name' => 'Lic. Edith Molgado Olivares',            'role' => 'Vocal Ejecutiva de Junta Distrital'],
             ['username' => 'nelson.chable',      'name' => 'Lic. Nelson Emmanuel Chable Castillo',   'role' => 'Vocal de Capacitación Electoral y Educación Cívica'],
             ['username' => 'jenner.mendoza',     'name' => 'Lic. Jenner Mendoza García',             'role' => 'E.D. Vocal de Organización Electoral'],
             ['username' => 'karla.pascacio',     'name' => 'Lic. Karla Leticia Pascacio Moreno',     'role' => 'Vocal del Registro Federal de Electores'],
@@ -52,15 +63,12 @@ class InitialUsersSeeder extends Seeder
 
         $interviewerIds = [];
         foreach ($staff as $person) {
-            $u = new User([
-                'username' => $person['username'],
-                'email'    => $person['username'] . '@sice.local',
-                'password' => 'Eval1234!',
-                'active'   => 1,
-            ]);
-            $users->save($u);
-            $savedUser = $users->findById($users->getInsertID());
-            $savedUser->addGroup('entrevistador');
+            $savedUser = $createShieldUser(
+                $person['username'],
+                $person['username'] . '@sice.local',
+                'Eval1234!',
+                'entrevistador'
+            );
 
             $db->table('interviewers')->insert([
                 'user_id'    => $savedUser->id,
