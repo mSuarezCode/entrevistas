@@ -21,7 +21,6 @@ class DashboardController extends BaseController
             ->where('active', 1)
             ->get()
             ->getResultArray();
-
         return view('admin/dashboard', [
             'dates' => array_column($dates, 'interview_date'),
             'pairs' => $pairs,

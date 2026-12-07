@@ -46,12 +46,14 @@ class TeamController extends BaseController
         $users = auth()->getProvider();
         $user  = new User([
             'username' => $username,
-            'email'    => $username . '@sice.local',
-            'password' => $password !== '' ? $password : 'Eval1234!',
             'active'   => $active,
         ]);
         $users->save($user);
+
         $savedUser = $users->findById($users->getInsertID());
+        $savedUser->setEmail($username . '@sice.local');
+        $savedUser->setPassword($password !== '' ? $password : 'Eval1234!');
+        $users->save($savedUser);
         $savedUser->addGroup('entrevistador');
 
         $db->table('interviewers')->insert([
